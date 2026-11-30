@@ -53,7 +53,6 @@ Benchmarks print their timings to the terminal. Tested with GCC on Linux and mac
 ## Notes & credits
 
 - Assignment specifications and the datasets (`postnummer.csv`, `trains.csv`, `europe.csv`) were provided by the course.
-- `09-breadth-first-search/report.tex` references a hand-drawn figure not included here; `report.pdf` is complete.
 
 ---
 *Part of [Raghav Vijay's portfolio](https://github.com/raghav-vjay) · BSc Information and Communication Technology, KTH Royal Institute of Technology*
