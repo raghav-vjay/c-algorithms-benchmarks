@@ -8,7 +8,7 @@
 
 ## Highlights
 
-- **From brute force to Dijkstra:** shortest paths on a European rail network went from a search that couldn't finish, to 223 ms with pruning, to **63 µs with Dijkstra** on a binary heap.
+- **From brute force to Dijkstra:** shortest paths on a European rail network (Malmö → Kiruna) went from a depth-limited search that never finished, to 1.58 s with loop detection, 223 ms with pruning, and **63 µs with Dijkstra** on a binary heap, about 25,000× faster.
 - **Measured, not assumed:** every project times its operations (best of k runs, cache warm-up), and its Big-O is checked against the data.
 - **Memory-safe C:** manual `malloc` / `free` throughout, including recursive tree teardown and arrays that grow and shrink.
 - **Write-ups:** each folder includes a technical report (`report.pdf`, LaTeX source in `report.tex`) explaining the design and the measurements.
