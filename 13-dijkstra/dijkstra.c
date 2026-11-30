@@ -274,33 +274,33 @@ int main(int argc, char *argv[]) {
 
 // To run in terminal:
 // cd "<this folder>"
-// gcc dijkstra_alg.c -o dijkstra_alg
-// ./dijkstra_alg <from> <to>
+// gcc dijkstra.c -o dijkstra
+// ./dijkstra <from> <to>
 // for "trains.csv":
 /*
-./dijkstra_alg Malmö Göteborg
-./dijkstra_alg Göteborg Stockholm
-./dijkstra_alg Malmö Stockholm
-./dijkstra_alg Stockholm Sundsvall
-./dijkstra_alg Stockholm Umeå
-./dijkstra_alg Göteborg Sundsvall
-./dijkstra_alg Sundsvall Umeå
-./dijkstra_alg Umeå Göteborg
-./dijkstra_alg Göteborg Umeå
-./dijkstra_alg Malmö Kiruna
+./dijkstra Malmö Göteborg
+./dijkstra Göteborg Stockholm
+./dijkstra Malmö Stockholm
+./dijkstra Stockholm Sundsvall
+./dijkstra Stockholm Umeå
+./dijkstra Göteborg Sundsvall
+./dijkstra Sundsvall Umeå
+./dijkstra Umeå Göteborg
+./dijkstra Göteborg Umeå
+./dijkstra Malmö Kiruna
 */
 // for "europe.csv":
 /*
-./dijkstra_alg Malmö Göteborg
-./dijkstra_alg Malmö Stockholm
-./dijkstra_alg Malmö Kiruna
-./dijkstra_alg Malmö Berlin
-./dijkstra_alg Malmö Amsterdam
-./dijkstra_alg Malmö Paris
-./dijkstra_alg Malmö München
-./dijkstra_alg Malmö Barcelona
-./dijkstra_alg Malmö Rom
-./dijkstra_alg Malmö Istanbul
-./dijkstra_alg Malmö Warsawa
-./dijkstra_alg Malmö Budapest
+./dijkstra Malmö Göteborg
+./dijkstra Malmö Stockholm
+./dijkstra Malmö Kiruna
+./dijkstra Malmö Berlin
+./dijkstra Malmö Amsterdam
+./dijkstra Malmö Paris
+./dijkstra Malmö München
+./dijkstra Malmö Barcelona
+./dijkstra Malmö Rom
+./dijkstra Malmö Istanbul
+./dijkstra Malmö Warsawa
+./dijkstra Malmö Budapest
 */

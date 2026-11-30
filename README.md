@@ -1,59 +1,59 @@
 # Algorithms & Data Structures in C
 
-Thirteen projects from **ID1021 Algorithms and Data Structures** at KTH Royal Institute of Technology (spring 2026, grade **A**).
+Thirteen data structures and algorithms written from scratch in plain C, each benchmarked, with its time complexity worked out from the measured data.
 
-Each data structure is implemented from scratch in plain C, with manual memory management and no libraries. Each one is then **benchmarked**, and its time complexity is worked out from the measured data. Every project folder includes a written report (`report.pdf`, LaTeX source in `report.tex`).
+| Course | Term | Type | Tools |
+|---|---|---|---|
+| ID1021 Algorithms and Data Structures, KTH | Spring 2026 | Individual | C, GCC, LaTeX |
 
-## Highlight: from brute force to Dijkstra
+## Highlights
 
-The last three projects model a rail network (Sweden, then Europe) and solve shortest paths three ways:
-
-| Approach | Folder | Malmö → Kiruna |
-|---|---|---|
-| Naive depth-first search with a fixed limit | `11-graphs-shortest-path/simple_solution.c` | did not finish in reasonable time |
-| DFS + loop detection + dynamic pruning | `11-graphs-shortest-path/max_ver.c` | ~95 ms |
-| Dijkstra with a binary-heap priority queue | `13-dijkstra/dijkstra_alg.c` | ~30–60 µs |
+- **No libraries:** every structure uses manual memory management (`malloc` / `free`), including recursive tree teardown.
+- **Measured:** each project times its operations (best of k runs, cache warm-up) and checks the expected Big-O against the data.
+- **From brute force to Dijkstra:** shortest paths on a European rail network went from a search that couldn't finish, to ~95 ms with pruning, to tens of microseconds with Dijkstra.
+- **A report for every project:** each folder has a written report (`report.pdf`, LaTeX source in `report.tex`).
 
 ```
-$ ./dijkstra_alg Malmö Istanbul        # Europe-wide network, 139 cities explored
+$ ./dijkstra Malmö Istanbul        # Europe-wide network, 139 cities explored
 shortest path 3285 found in 39.05us
 ```
 
-The report measures Dijkstra's running time against the number of cities explored and confirms **O(n log n)** growth.
+## Contents
 
-## Projects
-
-| # | Project | What's implemented | Measured result |
+| # | Folder | What's implemented | Result |
 |---|---|---|---|
-| 01 | [Arrays and performance](01-arrays-and-performance) | Benchmark harness (min-of-k timing, ns per operation) | Random access O(1), search O(n), duplicates O(n²) |
-| 02 | [HP-35 calculator](02-hp35-calculator-stacks) | Reverse-Polish calculator on a static and a dynamic (grow/shrink) stack | Dynamic stack removes overflow |
-| 03 | [Searching sorted arrays](03-searching-sorted-arrays) | Linear, sorted-linear, iterative and recursive binary search | O(n) vs O(log n) |
-| 04 | [Sorting](04-sorting) | Selection, insertion, merge sort | O(n²) vs O(n log n); stability |
-| 05 | [Linked lists](05-linked-lists) | Add / find / remove / append | Append is O(n) in the first list's length |
-| 06 | [Queues (linked list)](06-queues-linked-list) | Queue with and without a pointer to the last element | Enqueue O(n) → O(1) |
-| 07 | [Circular buffer queue](07-queue-circular-buffer) | Queue in an array that wraps around and resizes | No wasted space |
-| 08 | [Binary search trees](08-binary-search-trees) | Insert, lookup, in-order traversal (recursive and explicit stack) | — |
-| 09 | [Breadth-first search](09-breadth-first-search) | Level-order traversal + a lazy `next()` iterator | — |
-| 10 | [Hash tables](10-hash-tables) | Five lookup strategies on 10,000 Swedish postcodes, incl. separate chaining and open addressing | Collision study over 6 table sizes |
-| 11 | [Graphs](11-graphs-shortest-path) | Adjacency lists stored in a hash table; DFS shortest path with pruning | Exponential → pruned |
-| 12 | [Priority queues](12-priority-queues) | Two linked-list versions, a balanced tree and an array heap, plus a `push` operation | Array heap fastest |
-| 13 | [Dijkstra](13-dijkstra) | Shortest paths using a heap of path entries | O(n log n), µs per query |
+| 01 | [arrays-and-performance](01-arrays-and-performance) | Benchmark harness: random access, linear search, duplicate search | O(1), O(n), O(n²) |
+| 02 | [hp35-calculator-stacks](02-hp35-calculator-stacks) | Reverse-Polish calculator on a static and a dynamic (grow/shrink) stack | Dynamic stack removes overflow |
+| 03 | [searching-sorted-arrays](03-searching-sorted-arrays) | Linear search (unsorted / sorted), binary search (iterative / recursive) | O(n) vs O(log n) |
+| 04 | [sorting](04-sorting) | Selection, insertion and merge sort | O(n²) vs O(n log n) |
+| 05 | [linked-lists](05-linked-lists) | Singly linked list; append benchmarked by varying each list's length | O(n) in the first list only |
+| 06 | [queues-linked-list](06-queues-linked-list) | Queue without and with a pointer to the last element | Enqueue O(n) → O(1) |
+| 07 | [queue-circular-buffer](07-queue-circular-buffer) | Array queue that wraps around and resizes | No wasted space |
+| 08 | [binary-search-trees](08-binary-search-trees) | Insert, lookup, in-order traversal (recursive and with an explicit stack) | Sorted output |
+| 09 | [breadth-first-search](09-breadth-first-search) | Level-order traversal + a lazy `next()` iterator | — |
+| 10 | [hash-tables](10-hash-tables) | v1–v6: string keys → integer keys → key as index → collision study → separate chaining → open addressing (10,000 Swedish postcodes) | O(1) lookup with far less memory |
+| 11 | [graphs-shortest-path](11-graphs-shortest-path) | v1–v3: DFS with a depth limit → loop detection → dynamic pruning | Exponential → pruned |
+| 12 | [priority-queues](12-priority-queues) | v1–v4: two linked-list versions → balanced tree → binary heap, plus `push` | Array heap fastest |
+| 13 | [dijkstra](13-dijkstra) | Dijkstra with a binary-heap priority queue | O(n log n) |
 
-## Build and run
+In folders with several versions, files are numbered `v1_…`, `v2_…` in the order the report presents them.
 
-Each program is a single self-contained C file:
+## How to run
+
+Each `.c` file is a self-contained program:
 
 ```bash
 cd 13-dijkstra
-gcc -O2 dijkstra_alg.c -o dijkstra_alg
-./dijkstra_alg Malmö Berlin
+gcc -O2 dijkstra.c -o dijkstra
+./dijkstra Malmö Berlin
 ```
 
-The benchmarks print their timings to the terminal. Tested with GCC on Linux and macOS.
+Benchmarks print their timings to the terminal. Tested with GCC on Linux and macOS.
 
-## Notes
+## Notes & credits
 
 - Assignment specifications and the datasets (`postnummer.csv`, `trains.csv`, `europe.csv`) were provided by the course.
-- `09-breadth-first-search/report.tex` references an image that isn't in this repo; use the included `report.pdf`.
+- `09-breadth-first-search/report.tex` references a hand-drawn figure not included here; `report.pdf` is complete.
 
-**Author:** Raghav Vijay — BSc Information and Communication Technology, KTH
+---
+*Part of [Raghav Vijay's portfolio](https://github.com/raghav-vjay) · BSc Information and Communication Technology, KTH Royal Institute of Technology*

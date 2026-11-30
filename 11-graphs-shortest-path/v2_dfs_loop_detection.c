@@ -19,16 +19,16 @@ typedef unsigned int uint;
 #define BUFFER 200
 
 typedef struct conn {
-    struct city *dst;
-    uint dist;
-    struct conn *next;
+    struct city *dst ;
+    uint dist ;
+    struct conn *next ;
 } conn ;
 
 typedef struct city {
     char *name ;
     conn *connections;
     struct city *next; // for the buckets
-} city;
+} city ;
 
 typedef struct map {
     city **cities;
@@ -102,17 +102,27 @@ map *graph(char *file) {
     return trains;
 }
 
-int shortest(city *from, city *to, int left) {
+bool loop(city **path, int k, city *c) {
+    for (int i = 0; i < k; i++) {
+        if (path[i] == c)
+            return true;
+    }
+    return false;
+}
+
+int shortest_path(city *from, city *to, city **path, int k) {
     if (from == to) {
         return 0;
     }
+    path[k] = from;
     int sofar = -1;
     conn *nxt = from->connections;
     while(nxt != NULL) {
-        if (nxt->dist <= left) {
-            int d = shortest(nxt->dst, to, left - nxt->dist);
-            if (d >= 0 && ((sofar == -1 ) || (d + nxt->dist) < sofar))
+        if (!loop(path, k, nxt->dst)) {
+            int d = shortest_path(nxt->dst, to, path, k+1);
+            if (d >= 0 && ((sofar == -1 ) || (d + nxt->dist) < sofar)) {
                 sofar = (d + nxt->dist);
+            }
         }
         nxt = nxt->next;
     }
@@ -122,20 +132,21 @@ int shortest(city *from, city *to, int left) {
 int main(int argc, char *argv[]) {
     map *trains = graph("trains.csv");
 
-    if(argc < 4) {
-        printf("usage: %s <from> <to> <limit>\n", argv[0]);
+    if(argc < 3) {
+        printf("usage: %s <from> <to>\n", argv[0]);
         exit(1);
     }
 
     city *from = lookup(trains->cities, argv[1]);
     city *to = lookup(trains->cities, argv[2]);
-    int limit = atoi(argv[3]);
 
     struct timespec t_start, t_stop;
 
-    clock_gettime(CLOCK_MONOTONIC, &t_start);
+    city *path[1000];
 
-    int s = shortest(from, to, limit);
+    clock_gettime(CLOCK_MONOTONIC, &t_start);
+    
+    int s = shortest_path(from, to, path, 0);
 
     clock_gettime(CLOCK_MONOTONIC, &t_stop);
     long wall = nano_seconds(&t_start, &t_stop);
@@ -148,17 +159,17 @@ int main(int argc, char *argv[]) {
 
 // To run in terminal:
 // cd "<this folder>"
-// gcc simple_solution.c -o simple_solution
-// ./simple_solution <from> <to> <limit>
+// gcc v2_dfs_loop_detection.c -o v2_dfs_loop_detection
+// ./v2_dfs_loop_detection <from> <to>
 /*
-./simple_solution Malmö Göteborg
-./simple_solution Göteborg Stockholm
-./simple_solution Malmö Stockholm
-./simple_solution Stockholm Sundsvall
-./simple_solution Stockholm Umeå
-./simple_solution Göteborg Sundsvall
-./simple_solution Sundsvall Umeå
-./simple_solution Umeå Göteborg
-./simple_solution Göteborg Umeå
-./simple_solution Malmö Kiruna
+./v2_dfs_loop_detection Malmö Göteborg
+./v2_dfs_loop_detection Göteborg Stockholm
+./v2_dfs_loop_detection Malmö Stockholm
+./v2_dfs_loop_detection Stockholm Sundsvall
+./v2_dfs_loop_detection Stockholm Umeå
+./v2_dfs_loop_detection Göteborg Sundsvall
+./v2_dfs_loop_detection Sundsvall Umeå
+./v2_dfs_loop_detection Umeå Göteborg
+./v2_dfs_loop_detection Göteborg Umeå
+./v2_dfs_loop_detection Malmö Kiruna
 */

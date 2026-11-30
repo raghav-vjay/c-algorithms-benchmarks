@@ -102,7 +102,7 @@ map *graph(char *file) {
     return trains;
 }
 
-bool loop(city **path, int k, city *c) {
+int loop(city **path, int k, city *c) {
     for (int i = 0; i < k; i++) {
         if (path[i] == c)
             return true;
@@ -110,7 +110,7 @@ bool loop(city **path, int k, city *c) {
     return false;
 }
 
-int shortest_path(city *from, city *to, city **path, int k) {
+int shortest_path(city *from, city *to, city **path, int k, int max) {
     if (from == to) {
         return 0;
     }
@@ -118,10 +118,17 @@ int shortest_path(city *from, city *to, city **path, int k) {
     int sofar = -1;
     conn *nxt = from->connections;
     while(nxt != NULL) {
-        if (!loop(path, k, nxt->dst)) {
-            int d = shortest_path(nxt->dst, to, path, k+1);
+        if (!loop(path, k, nxt->dst) && (max == -1 || (nxt->dist <= max))) {
+            int d;
+            if (max == -1) {
+                d = shortest_path(nxt->dst, to, path, k+1, -1);
+            } else {
+                d = shortest_path(nxt->dst, to, path, k+1, max - nxt->dist);
+            }
             if (d >= 0 && ((sofar == -1 ) || (d + nxt->dist) < sofar)) {
                 sofar = (d + nxt->dist);
+                if (max == -1 || sofar < max)
+                    max = sofar;
             }
         }
         nxt = nxt->next;
@@ -146,7 +153,7 @@ int main(int argc, char *argv[]) {
 
     clock_gettime(CLOCK_MONOTONIC, &t_start);
     
-    int s = shortest_path(from, to, path, 0);
+    int s = shortest_path(from, to, path, 0, -1);
 
     clock_gettime(CLOCK_MONOTONIC, &t_stop);
     long wall = nano_seconds(&t_start, &t_stop);
@@ -159,17 +166,17 @@ int main(int argc, char *argv[]) {
 
 // To run in terminal:
 // cd "<this folder>"
-// gcc loop_detection.c -o loop_detection
-// ./loop_detection <from> <to>
+// gcc v3_dfs_dynamic_pruning.c -o v3_dfs_dynamic_pruning
+// ./v3_dfs_dynamic_pruning <from> <to>
 /*
-./loop_detection Malmö Göteborg
-./loop_detection Göteborg Stockholm
-./loop_detection Malmö Stockholm
-./loop_detection Stockholm Sundsvall
-./loop_detection Stockholm Umeå
-./loop_detection Göteborg Sundsvall
-./loop_detection Sundsvall Umeå
-./loop_detection Umeå Göteborg
-./loop_detection Göteborg Umeå
-./loop_detection Malmö Kiruna
+./v3_dfs_dynamic_pruning Malmö Göteborg
+./v3_dfs_dynamic_pruning Göteborg Stockholm
+./v3_dfs_dynamic_pruning Malmö Stockholm
+./v3_dfs_dynamic_pruning Stockholm Sundsvall
+./v3_dfs_dynamic_pruning Stockholm Umeå
+./v3_dfs_dynamic_pruning Göteborg Sundsvall
+./v3_dfs_dynamic_pruning Sundsvall Umeå
+./v3_dfs_dynamic_pruning Umeå Göteborg
+./v3_dfs_dynamic_pruning Göteborg Umeå
+./v3_dfs_dynamic_pruning Malmö Kiruna
 */

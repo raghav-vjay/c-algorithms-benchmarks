@@ -5,7 +5,7 @@
 
 /*
 Run this in terminal by pasting:
-cd ./ && gcc Dynamic_Stack.c -o Dynamic_Stack && ./Dynamic_Stack
+gcc dynamic_stack_calculator.c -o dynamic_stack_calculator && ./dynamic_stack_calculator
 */
 
 typedef struct stack {

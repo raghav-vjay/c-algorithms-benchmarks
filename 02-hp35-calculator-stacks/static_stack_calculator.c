@@ -5,7 +5,7 @@
 
 /*
 Run this in terminal by pasting:
-cd ./ && gcc Static_Stack.c -o Static_Stack && ./Static_Stack
+gcc static_stack_calculator.c -o static_stack_calculator && ./static_stack_calculator
 */
 
 typedef struct stack {

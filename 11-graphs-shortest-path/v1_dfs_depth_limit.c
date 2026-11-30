@@ -19,16 +19,16 @@ typedef unsigned int uint;
 #define BUFFER 200
 
 typedef struct conn {
-    struct city *dst ;
-    uint dist ;
-    struct conn *next ;
+    struct city *dst;
+    uint dist;
+    struct conn *next;
 } conn ;
 
 typedef struct city {
     char *name ;
     conn *connections;
     struct city *next; // for the buckets
-} city ;
+} city;
 
 typedef struct map {
     city **cities;
@@ -102,34 +102,17 @@ map *graph(char *file) {
     return trains;
 }
 
-int loop(city **path, int k, city *c) {
-    for (int i = 0; i < k; i++) {
-        if (path[i] == c)
-            return true;
-    }
-    return false;
-}
-
-int shortest_path(city *from, city *to, city **path, int k, int max) {
+int shortest(city *from, city *to, int left) {
     if (from == to) {
         return 0;
     }
-    path[k] = from;
     int sofar = -1;
     conn *nxt = from->connections;
     while(nxt != NULL) {
-        if (!loop(path, k, nxt->dst) && (max == -1 || (nxt->dist <= max))) {
-            int d;
-            if (max == -1) {
-                d = shortest_path(nxt->dst, to, path, k+1, -1);
-            } else {
-                d = shortest_path(nxt->dst, to, path, k+1, max - nxt->dist);
-            }
-            if (d >= 0 && ((sofar == -1 ) || (d + nxt->dist) < sofar)) {
+        if (nxt->dist <= left) {
+            int d = shortest(nxt->dst, to, left - nxt->dist);
+            if (d >= 0 && ((sofar == -1 ) || (d + nxt->dist) < sofar))
                 sofar = (d + nxt->dist);
-                if (max == -1 || sofar < max)
-                    max = sofar;
-            }
         }
         nxt = nxt->next;
     }
@@ -139,21 +122,20 @@ int shortest_path(city *from, city *to, city **path, int k, int max) {
 int main(int argc, char *argv[]) {
     map *trains = graph("trains.csv");
 
-    if(argc < 3) {
-        printf("usage: %s <from> <to>\n", argv[0]);
+    if(argc < 4) {
+        printf("usage: %s <from> <to> <limit>\n", argv[0]);
         exit(1);
     }
 
     city *from = lookup(trains->cities, argv[1]);
     city *to = lookup(trains->cities, argv[2]);
+    int limit = atoi(argv[3]);
 
     struct timespec t_start, t_stop;
 
-    city *path[1000];
-
     clock_gettime(CLOCK_MONOTONIC, &t_start);
-    
-    int s = shortest_path(from, to, path, 0, -1);
+
+    int s = shortest(from, to, limit);
 
     clock_gettime(CLOCK_MONOTONIC, &t_stop);
     long wall = nano_seconds(&t_start, &t_stop);
@@ -166,17 +148,17 @@ int main(int argc, char *argv[]) {
 
 // To run in terminal:
 // cd "<this folder>"
-// gcc max_ver.c -o max_ver
-// ./max_ver <from> <to>
+// gcc v1_dfs_depth_limit.c -o v1_dfs_depth_limit
+// ./v1_dfs_depth_limit <from> <to> <limit>
 /*
-./max_ver Malmö Göteborg
-./max_ver Göteborg Stockholm
-./max_ver Malmö Stockholm
-./max_ver Stockholm Sundsvall
-./max_ver Stockholm Umeå
-./max_ver Göteborg Sundsvall
-./max_ver Sundsvall Umeå
-./max_ver Umeå Göteborg
-./max_ver Göteborg Umeå
-./max_ver Malmö Kiruna
+./v1_dfs_depth_limit Malmö Göteborg
+./v1_dfs_depth_limit Göteborg Stockholm
+./v1_dfs_depth_limit Malmö Stockholm
+./v1_dfs_depth_limit Stockholm Sundsvall
+./v1_dfs_depth_limit Stockholm Umeå
+./v1_dfs_depth_limit Göteborg Sundsvall
+./v1_dfs_depth_limit Sundsvall Umeå
+./v1_dfs_depth_limit Umeå Göteborg
+./v1_dfs_depth_limit Göteborg Umeå
+./v1_dfs_depth_limit Malmö Kiruna
 */
