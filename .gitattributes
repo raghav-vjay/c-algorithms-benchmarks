@@ -1,2 +1,2 @@
-*.tex linguist-documentation
+*.tex linguist-documentation linguist-detectable=false
 *.csv linguist-documentation
