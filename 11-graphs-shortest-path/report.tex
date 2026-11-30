@@ -1,0 +1,389 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Graphs in C}
+}
+\author{Raghav Vijay}
+\date{15 March 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+In this report, we will look at {\tt graphs}. Specifically, how we can create a map of trains, using graphs, connecting various cities across Sweden, in relation to how long the train rides are. We will use this map to find out how long it takes to go from one city to another. We will first create a simple function that performs this task and then look at how we can improve that function and its performance and efficiency.
+
+\section*{What is a Graph?}
+
+A {\tt graph} is a data structure that represents a set of nodes and the connections between them. The nodes can represent any given object, while the connections between them are called {\tt edges}. By using these edges, we can move from one node to another, and it is these nodes and edges that link together to form {\tt paths}.
+
+Edges can also be {\tt directed}, meaning that even though there may be a connection from node A to node B, a connection in the opposite direction does not necessarily exist. In this report, the nodes are cities and the edges represent train routes between our cities.
+
+In a way, we have already worked with graphs before, but in much simpler forms and niche cases. A {\tt linked list} is a simple example of a graph where each node simply points to the next node in the list. Expanding further, a {\tt tree} is another special type of graph where we start from a root node and directed edges, and each node only has one node pointing to it. Because of this, the nodes in the left branch of a tree are completely separate from the nodes in the right branch. Moreover, neither of these graphs contains circular paths, meaning that if we follow connections through a linked list or a tree, we will never loop back to the same node again. This makes trees relatively easy to work with.
+
+Here, in this report, we remove these restrictions and allow nodes (cities) to connect to other nodes in the graph in any way. This means that you can go from one node to another in various ways, and it is also possible to return to a node that we have already visited, which creates loops. While this means that the structure is much more flexible and versatile, it also makes searching through the graph more difficult. It is also important to note that all the edges (connections between cities) are bi-directional. This means that if there is a connection from node A to node B, it is implied that there is a connection from node B to node A.
+
+\section*{Creating The Map}
+
+\subsection*{The Data Structures}
+
+To represent the train map with a graph, we need a set of data structures that we can use to store the cities and the connections between them. 
+
+The entire train and city network is stored in a structure called a {\tt map}.
+
+\begin{minted}{c}
+typedef struct map {
+    city **cities;
+} map;
+\end{minted}
+
+The {\tt map} structure represents the whole graph. It simply stores an {\tt array of pointers} called {\tt cities} to all the cities in the graph. This allows us to organise and access all the cities on the map. 
+
+It is important to note that we are actually a hash table to organise the cities. This does mean that the actual {\tt map->cities} array is actually storing linked lists. But unlike linked lists, we have made the choice of not having a {\tt first} node, but instead having just an individual city which can point to the next city in the bucket.
+
+Each city in the map is represented by the following data structure:
+
+\begin{minted}{c}
+typedef struct city {
+    char *name;
+    conn *connections;
+    struct city *next; // for the buckets
+} city;
+\end{minted}
+
+The {\tt city} structure stores information about a single city. The {\tt name} stores the name of the city, while {\tt connections} is a pointer to the linked list of connections that the given city has. The {\tt next} pointer is used strictly for the buckets in the {\tt map} and is not to be confused with the connections that a city has.
+
+Finally, we define the structure that represents the connections between cities.
+
+\begin{minted}{c}
+typedef struct conn {
+    struct city *dst;
+    uint dist;
+    struct conn *next;
+} conn;
+\end{minted}
+
+The {\tt conn} structure represents a connection from one city to another. The {\tt dst} points to the destination city, while {\tt dist} stores the distance between the two cities. Since a city can have multiple connections, each connection also contains a pointer {\tt next} that points to the next connection in the list.
+
+It is important to keep in mind that a {\tt city} points to one of its {\tt connections} and that one points to the next connection and so on, creating a linked list structure. Similar to the buckets, we do not have a dedicated first node. Each connection is pointed to by a city, so the {\tt dist} is from the city that points to it to the city {\tt dst} that it is pointing to.
+
+Using these structures together, we can represent the train map as a graph where cities are nodes and the train connections between them are edges.
+
+\subsection*{hash()}
+
+This function takes the {\tt name} of a city and a {\tt mod} value, which we have set to be {\tt #define MOD 127}, and returns an index for the given city.
+
+\begin{minted}{c}
+    int hash(char *name, int mod) {
+        int h = 0;
+        int i = 0;
+        unsigned char c = 0;
+        while((c = name[i]) != 0) {
+            h = (h*31 + c) % mod;
+            i++;
+        }
+        return h;
+    }
+\end{minted}
+
+\subsection*{connect()}
+
+{\tt connect()} takes two cities: the source {\tt src} and the destination {\tt dst} as arguments, and the distance between them, and adds a connection from the source to the destination accordingly:
+
+\begin{minted}{c}
+    void connect(city *src, city *dst, int dist) {
+        conn *new = (conn*)malloc(sizeof(conn));
+        new->dst = dst;
+        new->dist = dist;
+        // add the connection from src to dst
+        new->next = src->connections;
+        src->connections = new;
+    }
+\end{minted}
+
+The function first creates a connection with the given arguments and then adds it to the front of the list of connections of the source.
+
+\subsection*{lookup()}
+
+{\tt lookup()} finds a city in the map, given its name. It takes two arguments: the {\tt map} array that has all the buckets in the hash table, and the name of the city to look for. If the city does not exist, it creates it and adds it to the map. In the end, it returns a pointer to the city.
+
+\begin{minted}{c}
+city *lookup(city **cities, char *name) {
+    int index = hash(name, MOD);
+    city *c = cities[index];
+    while (c != NULL) {
+        if (strcmp(c->name, name) == 0)
+            return c;
+        c = c->next;
+    }
+    // create new city
+    city *new = (city*)malloc(sizeof(city));
+    new->name = strdup(name);
+    new->connections = NULL;
+    // add the city to the bucket
+    new->next = cities[index];
+    cities[index] = new;
+    return new;
+}
+\end{minted}
+
+The function first gets the index of the bucket where the city should be stored by using {\tt hash()}. It then iterates through the linked list of cities in the bucket at that {\tt index}. If it finds a city whose name matches the given name, it immediately returns a pointer to that city.
+
+If the city is not found in the bucket, a new {\tt city} is created. The given {\tt name} is copied, and the {\tt connections} pointer is initialised to {\tt NULL} since it is a new city. The new city is then added to the front of the linked list for that bucket. Then, the function simply returns a pointer to the city.  
+
+\subsection*{graph()}
+
+The {\tt graph()} function reads a file containing train routes and builds a complete map of cities and their train connections. 
+
+\begin{minted}{c}
+    map *graph(char *file) {
+        // buckets
+        city **cities = (city**)malloc(sizeof(city*) * MOD);
+        for(int i = 0; i < MOD; i++) cities[i] = NULL;
+        
+        map *trains = (map*)malloc(sizeof(map));
+        trains->cities = cities;
+        
+        FILE *fptr = fopen(file, "r");
+        if (fptr == NULL) return NULL;
+        
+        char *lineptr = malloc(sizeof(char)*BUFFER);
+        size_t n = BUFFER;
+        
+        while(getline(&lineptr, &n, fptr) > 0) {
+            char *copy = (char*)malloc(sizeof(char)*(strlen(lineptr)+1));
+            strcpy(copy, lineptr);
+            
+            city *src = lookup(cities,strtok(copy, ",")); // from
+            city *dst = lookup(cities, strtok(NULL, ",")); // to
+            uint dist = atoi(strtok(NULL, ",")); // distance
+            
+            connect(src, dst, dist);  
+            connect(dst, src, dist); // bi-directional connection 
+        }
+        fclose(fptr);
+        return trains;
+    }
+\end{minted}
+
+First, an array of buckets, for the {\tt map}, is created to store all the cities. All the buckets are set to {\tt NULL}. Then, a {\tt map} is created, and the array of buckets is assigned as its {\tt cities} array.
+
+The function opens the file containing the train routes, where each line is in the form of: {\tt source},{\tt destination},{\tt distance}. For each line in the file, it extracts the source city {\tt src}, destination city {\tt dst}, and distance {\tt dist}. The {\tt lookup()} function is called to get pointers to the source and destination cities. If a city does not already exist, it is automatically created by {\tt lookup()}. Through this, we don't get any duplicates. 
+
+Now, since each line represents a connection netween two cities, we call {\tt connect()} to add the connection from source to destination, and again from destination to source. This ensures that all the connections, or edges, are bi-directional as per our map requirements.
+
+In the end, the function returns a {\tt map} that contains all cities as nodes and all connecting train routes as edges, representing the complete train network as a graph.
+
+\section*{Depth-first search}
+
+\subsection*{shortest()}
+
+To find the shortest path between two cities, we implement a depth-first search. 
+{\tt shortest()} explores all possible paths from the starting city to the destination city and keeps track of the shortest path found. The function also uses 
+a max depth as a condition to check against to ensure that the path found is smaller than the given value. This helps us avoid loops because if we were to get stuck in a loop, the path would eventually be longer than the max depth, and we would abandon the search down that path.
+
+\begin{minted}{c}
+    int shortest(city *from, city *to, int left) {
+        if (from == to) {
+            return 0;
+        }
+        int sofar = -1;
+        conn *nxt = from->connections;
+        while(nxt != NULL) {
+            if (nxt->dist <= left) {
+                int d = shortest(nxt->dst, to, left - nxt->dist);
+                if (d >= 0 && ((sofar == -1 ) || (d + nxt->dist) < sofar))
+                    sofar = (d + nxt->dist);
+            }
+            nxt = nxt->next;
+        }
+        return sofar;
+    }
+\end{minted}
+
+The function takes three arguments: the starting city {\tt from}, the destination 
+city {\tt to}, and the remaining travel time {\tt left}. The value {\tt left} 
+represents the maximum number of minutes that the remaining path is allowed to take; this is also the way we apply the concept of max depth.
+
+First, the function checks if the current city is already the destination. If 
+{\tt from == to}, the destination has been reached and the function returns 
+{\tt 0}.
+
+Next, we create a variable {\tt sofar} to keep track of the shortest path that 
+has been found so far. It is initially set to {\tt -1}, which is what we return if we do not find a path at all.
+
+The function then iterates through all connections from the current city using 
+the linked list {\tt from->connections}. For each connection, the algorithm checks 
+whether the distance {\tt nxt->dist} is less than or equal to the remaining time 
+{\tt left}. If the connection exceeds the allowed time, we abandon the search and move on to the next connection of the given city.
+
+If the connection does not exceed the limit {\tt left}, the function calls itself recursively to continue the search from the next city {\tt nxt->dst}. The remaining time is reduced by the distance of the connection, since that time has already been used. Then, for that city, it explores all its connections. For each of those connections, it explores their connections and so on, exploring all the possible paths.
+
+If the recursive call finds a valid path (meaning it has reached the destination), then that latest recursive call will return {\tt 0}. Then the function checks if the path is worth updating (whether or not it is the shortest), and if it is, it updates {\tt sofar}, and passes {\tt sofar} back up the recursion chain. Each time we find the shortest path, we update {\tt sofar} and pass it up the recursive chain, eventually reaching the original call of the function, where finally, after exploring all the connections, we update sofar to the shortest path and return it (or we return -1 if no path was found).
+
+\subsection*{The Results}
+
+We run this algorithm for multiple cities in Sweden with given limits and the results are as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|l|c|c|c}
+\textbf{from} & \textbf{to} & \textbf{limit} & \textbf{shortest path (min)} & \textbf{time (ms)}\\
+\hline
+Malmö & Göteborg & 300 & 153 & 0.5\\
+Göteborg & Stockholm & 300 & 211 & 0.7\\
+Malmö & Stockholm & 300 & 273 & 0.7\\
+Stockholm & Sundsvall & 350 & 327 & 3.0\\
+Stockholm & Umeå & 550 & 517 & 3170.0\\
+Göteborg & Sundsvall & 550 & 515 & 4900.0\\
+Sundsvall & Umeå & 200 & 190 & 0.00\\
+Umeå & Göteborg & 750 & 705 & 0.40\\
+Göteborg & Umeå & 750 & 705 & - \\
+Malmö & Kiruna & - & - & - \\
+\end{tabular}
+\label{tab:shortest_paths}
+\end{center}
+\end{table}
+
+Note: The search for the path between Sundsvall and Umeå was so quick that it registered at 0.00 ms. Additionally, the path from Umeå to Göteborg was 705 minutes, so the path from Göteborg to Umeå must be the same. But the algorithm took too long to find it, and the same thing happened for the path between Malmö and Kiruna (I did give up). We will discuss why in the next section.
+
+\subsection*{Conclusion and Limitations}
+
+From the code and the explanation of how it works, because it explores all the possible paths from the connections of the given city {\tt from}, the time complexity of this algorithm is {\tt exponential}. 
+
+As the number of possible connections to explore increases, the runtime of the function increases exponentially. This is also the reason why we could find a path from Umeå to Göteborg and not the other way around. Umeå does not have a lot of connections, so we don't have to explore that many connections, but the opposite is true for Göteborg; it has so many connections to explore that the algorithm takes too long to find a path. This exponential runtime complexity is one of its biggest limitations.
+
+Furthermore, another limitation of this algorithm is that it does not detect any loops. It relies on a maximum limit to avoid them. That does do the job, but it is not very effective. If we want to find the distance between two cities which are far apart, the limit has to be larger, like for Malmö and Kiruna. In this case, the algorithm can get stuck in a loop and keep looping around and around for a longer period of time because of the higher limit. This exact thing slows down the algorithm drastically. So, not being able to detect loops and escaping them is another one of its biggest limitations. Is there a way we can detect loops and improve this algorithm? 
+
+In conclusion, the algorithm works fine for cities that are not that far apart, but on a larger scale, it will completely fail to do its job in time and is extremely impractical and inefficient.
+
+\section*{Detecting Loops}
+
+\subsection*{shortest\_path()}
+
+All we now need is a function that can detect the loop with which we can improve our algorithm. One way to do this is to create an array of cities called {\tt paths}. As we explore series, we can add them to this array. Since we are now keeping track of the cities that we have visited, it is now possible to be able to detect loops, looking at the data stored in the array {\tt loops}.
+
+\begin{minted}{c}
+    int shortest_path(city *from, city *to, city **path, int k) {
+        if (from == to) {
+            return 0;
+        }
+        path[k] = from;
+        int sofar = -1;
+        conn *nxt = from->connections;
+        while(nxt != NULL) {
+            if (!loop(path, k, nxt->dst)) {
+                int d = shortest_path(nxt->dst, to, path, k+1);
+                if (d >= 0 && ((sofar == -1 ) || (d + nxt->dist) < sofar)) {
+                    sofar = (d + nxt->dist);
+                }
+            }
+            nxt = nxt->next;
+        }
+        return sofar;
+    }
+\end{minted}
+
+The function works exactly the same way as before, but we have replaced the maximum depth (meaning, we do not need a limit anymore) with {\tt loop()}. The variable {\tt k} is simply there to help us index the cities that we replace in the array {\tt path}. But how does {\tt loop()} work?
+
+\subsection*{loop()}
+
+The function {\tt loop()} takes 3 arguments: the {\tt path} array, the {\tt k} and the city to look for. And it returns whether or not we are in a loop at the given city. It does this by seeing whether or not the city has been visited before. It does this with the help of a simple for loop, where it checks each city stored against the city to look for and returns the results based on what it finds.
+
+\begin{minted}{c}
+    bool loop(city **path, int k, city *c) {
+        for (int i = 0; i < k; i++) {
+            if (path[i] == c)
+                return true;
+        }
+        return false;
+    }
+\end{minted}
+
+\subsection*{The Results}
+
+We run the algorithms for the same cities as before, and we get the following results:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|l|c|c}
+\textbf{from} & \textbf{to} & \textbf{shortest path (min)} & \textbf{time (ms)}\\
+\hline
+Malmö & Göteborg & 153 & 401\\
+Göteborg & Stockholm & 211 & 195\\
+Malmö & Stockholm & 273 & 373\\
+Stockholm & Sundsvall & 327 & 274\\
+Stockholm & Umeå & 517 & 391\\
+Göteborg & Sundsvall & 515 & 336\\
+Sundsvall & Umeå & 190 & 947\\
+Umeå & Göteborg & 705 & 334\\
+Göteborg & Umeå & 705 & 476\\
+Malmö & Kiruna & 1162 & 1580\\
+\end{tabular}
+\label{tab:shortest_paths_loop}
+\end{center}
+\end{table}
+
+\subsection*{Conclusion}
+
+Looking at the results, we can see a noticeable improvement from my previous function. In the beginning, the runtimes are in fact longer because we are checking the {\tt path} array repeatedly, but it allows us to compute paths between longer distances and cities with a high number of connections. It is now that we are able to get a path from Göteborg to Umeå and from Malmö to Kiruna, which was not possible with the previous algorithm. 
+
+However, are there any other potential improvements that we can still make to improve this algorithm?
+
+\section*{Dynamic Maximum Path}
+
+\subsection*{shortest\_path() with Dynamic Maximum}
+
+We can further improve our loop-detection algorithm by introducing a dynamic maximum path length. The idea is simple: once we find a path, any future paths longer than it cannot be the shortest. Therefore, we can use the length of the shortest path found so far as the maximum allowed path for the remaining search. If a new path is found that is shorter, we update this maximum value.
+
+\begin{minted}{c}
+    int shortest_path(city *from, city *to, city **path, int k, int max) {
+        if (from == to) {
+            return 0;
+        }
+        path[k] = from;
+        int sofar = -1;
+        conn *nxt = from->connections;
+        while(nxt != NULL) {
+            if (!loop(path, k, nxt->dst) && (max == -1 || (nxt->dist <= max))) {
+                int d;
+                if (max == -1) {
+                    d = shortest_path(nxt->dst, to, path, k+1, -1);
+                } else {
+                    d = shortest_path(nxt->dst, to, path, k+1, max - nxt->dist);
+                }
+                if (d >= 0 && ((sofar == -1 ) || (d + nxt->dist) < sofar)) {
+                    sofar = (d + nxt->dist);
+                    if (max == -1 || sofar < max)
+                        max = sofar;
+                }
+            }
+            nxt = nxt->next;
+        }
+        return sofar;
+    }
+\end{minted}
+
+The variable {\tt max} works similarly to {\tt left} in the original depth-first search implementation. When {\tt max} is {\tt -1}, no path has been found yet, so we continue exploring without restrictions. Once a path is found, we reduce {\tt max} for the subsequent recursive calls and update it whenever a shorter path is found. This prevents the algorithm from unnecessarily exploring paths that are guaranteed to be longer than the shortest path found so far, improving its efficiency.
+
+\subsection*{How much improvement?}
+
+Let's look at the longest path that we have seen so far, which is from Malmö to Kiruna. Using the {\tt dynamic maximum path} version, we are able to find the shortest path (1162 minutes) from Malmö to Kiruna in {\tt 223 ms}. This is a small fraction of the time that it took to find this path previously. This small improvement has resulted in drastic improvements in efficiency because we avoid exploring paths that are guaranteed to be longer than the ones that we have already found. This cuts down unnecessary exploration and improves efficiency.
+
+\section*{A Big Downside}
+
+This implementation is still quite inefficient. This is because the time complexity of the algorithm is still exponential, because we are exploring all possible paths from the given city. This means that on a very large scale, like cities all across Europe, this algorithm would still be slow and inefficient.
+
+\end{document}

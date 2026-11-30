@@ -1,0 +1,257 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Sorting an Array in C}
+}
+\author{Raghav Vijay}
+\date{5 February 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+In the report, our aim is to investigate different sorting algorithms for arrays in C. We will look at how they work, how they are implemented, their time complexity, pros and cons. We will be looking at three algorithms in this report:
+
+\begin{itemize}
+    \item {\tt Selection Sort}
+    \item {\tt Insertion Sort}
+    \item {\tt Merge Sort}
+\end{itemize}
+
+
+\section*{Testing Methods}
+
+\subsection*{benchmark()}
+
+{\tt benchmark()} is the method where we time the sorting algorithm itself. We begin by generating a random array with values ranging from {\tt 0} to {\tt 10n}, {\tt n} being the size of the array, with {\tt array[i] = rand()\%(10*n) + 1}. And then we warm up the cache with a few runs, and then time the actual algorithm. The code is as follows:
+
+\begin{minted}{c}
+    long benchmark(int n) {
+        int *array = generate_array(n);
+        // warm up cache
+        for (int i = 0; i < 5; i++) {
+            int *trial = generate_array(n);
+            selection_sort(trial, n);
+            free(trial);
+        }
+        // start clock
+        selection_sort(array, n);
+        // stop clock
+        free(array);
+        // return the time
+    }
+\end{minted}
+
+\subsection*{main()}
+
+The idea for {\tt main()} is simple. We call the {\tt benchmark()} method for the arrays of different sizes. We run the benchmark for a given array size {\tt 25} times, store the result, and print the one with the fastest runtime for each array size. Using a loop and taking the fastest runtime reduces the impact of other operating system interruptions and background processes, which allows us to be accurate in measuring the algorithm's performance and efficiency.
+
+\section*{Selection Sort}
+
+\subsection*{How does it work?}
+
+The idea of selection sort is a simple one. You begin by looking for the smallest element in the array. You start with choosing the first element in the array as your {\tt candidate} and then, using an update algorithm, find the smallest element in the array, which is your {\tt candidate}. You then swap the {\tt candidate} element and the element in the first position. With this, one element is sorted. This process is repeated for each position in the array until the whole array is sorted. You find your smallest candidate in the unsorted part of the array and swap it with the element in the position you are sorting.
+
+\subsection*{The code}
+
+The code for {\tt selection sort} is as follows:
+
+\begin{minted}{c}
+    void selection_sort(int *array, int length) {
+        for (int i = 0; i < length - 1; i++) {
+            int candidate = i;
+            for (int j = i + 1; j < length; j++) {
+                if (array[j] < array[candidate]) {
+                    candidate = j; // update candidate index
+                }
+            }
+            // swap 
+            int temp = array[i];
+            array[i] = array[candidate];
+            array[candidate] = temp;
+        }
+    }
+\end{minted}
+
+\subsection*{The results}
+
+The algorithm was timed using {\tt benchmark()} for arrays of different sizes. Do note that the time is in {\tt milliseconds}. The data is as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Size (n)} & \textbf{Runtime (ms)} & \textbf{$Runtime/Size^2$}\\
+\hline
+  1000      &  0.7 &     $7.0\cdot 10^{-7}$\\
+  2000      &  2.6 &     $6.5\cdot 10^{-7}$\\
+  4000      &  10.2 &     $6.4\cdot 10^{-7}$\\
+  8000      &  40.5 &     $6.3\cdot 10^{-7}$\\
+  16000      & 161.1 &     $6.3\cdot 10^{-7}$\\
+  32000      & 643.8 &     $6.3\cdot 10^{-7}$\\
+\end{tabular}
+\end{center}
+\end{table}
+
+Looking at the results and how the quantity {\tt $Runtime/Size^2$} remains constant, we can conclude that selection sort has a time complexity of {\tt O($n^2$)}. One way to look at this would be to notice how, as the {\tt array size} doubles, the {\tt runtime} quadruples. This shows that the runtime is directly proportional to the {\tt $size^2$}. But why is this?
+
+Selection sort looks through the entire array, after the element the algorithm is at, to find the smallest element and then swaps it with the element where the algorithm is currently at. For example, when the algorithm is at the first element, it looks through {\tt n - 1} elements, finds the candidate and performs the swap. For the next element, it looks through {\tt n - 2} elements. In conclusion, you have to look through approximately {\tt $n/2$} elements, for {\tt n} number of elements. This is why the time complexity of {\tt selections sort} is {\tt O($n^2$)}.
+
+One more thing to keep in mind is that {\tt selection sort} is {\tt not} a {\tt stable} sorting algorithm. It affects the an already given order to the elements. Such as a case where elements have two components to them, like first and last name, are presorted by one component and then are sorted by the other element using selection sort, it will disturb the order of the first component of the elements.
+
+\section*{Insertion Sort}
+
+\subsection*{How does it work?}
+
+The idea of {\tt insertion sort} is to begin with an element in the array and keep moving it back until it is in the correct position. It begins with the second element; you look at the element just before it. If the element before it is bigger, then you move it back by performing a swap. You keep doing this until you get to a point where the element before it is smaller. This is how you know the element is in the right place. Then, you move to the third element and repeat the process. Do this process with each element in the array, all the way up to the last one, and you will have a sorted array. 
+
+\subsection*{The code}
+
+In the code, {\tt i} keeps track of which element we are sorting and placing in the right place, and {\tt j} is what keeps moving the element back until it is in the right place. The implementation of {\tt selection sort} is as follows:
+
+\begin{minted}{c}
+    void insertion_sort(int *array, int length) {
+        for (int i = 1; i < length; i++) {
+            for (int j = i; j > 0 && array[j] < array[j - 1]; j--) {
+                swap(array, j, j-1);
+            }
+        }
+    }
+\end{minted}
+
+\subsection*{The results}
+
+The algorithm was timed using {\tt benchmark()} for arrays of different sizes. Do note that the time is in {\tt milliseconds}. The data is as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Size (n)} & \textbf{Runtime (ms)} & \textbf{$Runtime/Size^2$}\\
+\hline
+  1000      &  0.9 &     $9.0\cdot 10^{-7}$\\
+  2000      &  3.4 &     $8.5\cdot 10^{-7}$\\
+  4000      &  13.6 &     $8.5\cdot 10^{-7}$\\
+  8000      &  55.0 &     $8.6\cdot 10^{-7}$\\
+  16000      & 222.0 &     $8.7\cdot 10^{-7}$\\
+  32000      & 884.0 &     $8.6\cdot 10^{-7}$\\
+\end{tabular}
+\end{center}
+\end{table}
+
+Looking at the results, they are very similar to the ones of {\tt selection sort}. The quantity $Runtime/Size^2$ remains constant, meaning that {\tt insertion sort} has a time complexity of {\tt O($n^2$)}. This happens because, similar to selection sort, as we double {\tt array size}, the {\tt runtime} quadruples, further supporting the claim that the runtime is proportional to the square of the array size. But why does this happen?
+
+The algorithm takes an element and performs a given number of comparisons until it finds a smaller element. So, the time taken to sort the array actually depends on how sorted the array already is. In the worst-case scenario, you would have to compare and keep swapping the element from the position of the element all the way to the beginning of the array. You would have to move the {\tt n} number of elements, on average, {\tt $n/2$}  times. This is almost the exact same as {\tt selection sort}, which also means that the time complexity is also {\tt O($n^2$)}. In the best case, the array is already sorted, so, for a given element, only one comparison is performed by the algorithm to see that it is already in the right place. Hence, the time complexity is {\tt O(n)}. But in all real-world scenarios, except the best case, the time complexity remains {\tt O($n^2$)}.
+
+Additionally, {\tt insertion sort} is a {\tt stable} sorting algorithm. It preserves an already given order to the elements.
+
+\subsection*{Selection vs Insertion Sort}
+
+In practice, for larger sets of numbers, {\tt insertion sort} will outperform {\tt selection sort}. This is because the number of comparisons done with selection sort remains constant for a given array size, whereas with insertion sort, its worst-case scenario performs the same number of comparisons as selection sort's constant. The time taken by insertion sort depends on how sorted the array is. It "adapts" to the data, whereas selection sort performs the same regardless of the data itself. However, both algorithms have the same time complexity of {\tt O($n^2$)}.
+
+Also, {\tt insertion sort} is table whereas {\tt selection sort} is {\tt not}.
+
+As you may have noticed, in the given results, selection sort seems to be slightly faster. This is because insertion sort performs a lot more swaps compared to selection sort in this particular implementation. Each comparison in insertion sort leads to a swap until the element is in the right place. But in selection sort, all comparisons are done, and then the elements are swapped.
+
+\section*{Merge Sort}
+
+\subsection*{How does it work?}
+
+The key technique of {\tt merge sort} is recursion. The original array is split into two halves. Now, by calling the {\tt merge sort} method on both halves, we split those into halves. We keep doing this and continue splitting the array until we get sub-arrays that have just one single element. An array with a single element is technically sorted. So, now, the only thing left to do is to put all the halves together, step by step, until we have the original array fully sorted. This happens in the {\tt merge()} method. {\tt merge()}, takes both of the sorted halves, which the {\tt merge()} method takes advantage of, compares the elements in them and puts the elements back into the original array in a sorted manner. Calling {\tt merge()} once on every sub-array at the bottom of the recursion tree makes us go one step up, and closer, to the sorted version of the original array. At this point, we are left with half the number of sub-arrays, each with 2 elements, and all the elements are sorted. We continue the merging process until we have the full array back which is now fully sorted.
+
+This is tough to understand, so, here is a visualization of merge sorted using a sample array:
+
+            [7  2  6  3 $\vert$ 8  1  5  4]
+            
+      [7  2 $\vert$ 6  3]     \qquad      [8  1 $\vert$ 5  4] //call {\tt merge sort} recursively
+      
+   [7 $\vert$ 2]   \qquad  [6 $\vert$ 3]  \qquad   [8 $\vert$ 1]   \qquad  [5 $\vert$ 4]
+   
+  [7] \qquad  [2]  \qquad [6]  \qquad [3] \qquad  [8]  \qquad [1]  \qquad [5] \qquad  [4]
+  
+   [2   7]   \qquad  [3   6]   \qquad  [1   8]   \qquad  [4   5] // start merging
+   
+      [2  3   6  7]      \qquad     [1  4   5  8] 
+      
+            [1  2  3  4   5  6  7  8] // all sorted!
+      
+\subsection*{The code}
+
+Keep in mind that the auxiliary array {\tt aux} that we copy to is created outside of methods themselves and is then passed as an argument to the method. The code for both {\tt merge sort} and {\tt merge()} is as follows:
+
+\begin{minted}{c}
+    void merge_sort(int *org, int *aux, int lo, int hi) {
+        if (lo != hi) {
+            int mid = (lo + hi)/2;
+            merge_sort(org, aux, lo, mid);
+            merge_sort(org, aux, mid + 1, hi);
+            merge(org, aux, lo, mid, hi);
+        }
+    }
+
+    void merge(int *org, int *aux, int lo, int mid, int hi) {
+        for (int i = lo; i <= hi; i++) {
+            aux[i] = org[i];
+        }
+        int i = lo; // the index in the first part
+        int j = mid+1; // the index in the second part
+        for ( int k = lo; k <= hi; k++) {
+            if (i > mid) { // left part is fully used
+                org[k] = aux[j];
+                j++;
+            } else if (j > hi) { // right part is fully used
+                org[k] = aux[i];
+                i++;
+            } else if (aux[i] <= aux[j]) { 
+                org[k] = aux[i]; 
+                i++;
+            } else { // aux[j] < aux[i]
+                org[k] = aux[j]; 
+                j++;
+            }
+        }
+    }
+\end{minted}
+
+
+\subsection*{The results}
+
+The algorithm was timed using {\tt benchmark()} for arrays of different sizes. Do note that the time is in {\tt microseconds}. The data is as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Size (n)} & \textbf{Runtime ($\mu$s)} & \textbf{$Runtime/(n\cdot log(n))$}\\
+\hline
+  1000      &  80 &     $2.7\cdot 10^{-2}$\\
+  2000      &  170 &     $2.6\cdot 10^{-2}$\\
+  4000      &  370 &     $2.6\cdot 10^{-2}$\\
+  8000      &  810 &     $2.6\cdot 10^{-2}$\\
+  16000      & 1730 &     $2.6\cdot 10^{-2}$\\
+  32000      & 3700 &     $2.6\cdot 10^{-2}$\\
+\end{tabular}
+\end{center}
+\end{table}
+
+Looking at the results, we notice that the value $Runtime/(n\cdot log(n))$ is constant throughout all the {\tt array sizes}. This means that the runtime is directly proportional to $size\cdot log(size)$. From this, we can conclude that the time complexity of {\tt merge sort} is {\tt O($n\cdot log(n)$)}. But why is this?
+
+There are two essential processes involved in {\tt merge sort}: {\tt splitting} and then {\tt merging}. We begin by  splitting the array into two halves of equal sizes. Then those are split into two, and so on and so forth until we have sub-arrays with one element each. Since we are splitting into two at each recursion, getting to final stage with sub-arrays with one element each for an array of size {\tt n} takes $\log_{2} n$ recursion. Now as for the merging, it is a linear operation as it compares and then place each element at every step, one at a time. If we want to merge to arrays of size {\tt x}, the time complexity of {\tt merge()} would be {\tt O(x)}. Now, bringing the two processes together, at each step of the recursion tree (look at the visualization for better understanding), we perform the merge operation on a total of number of {\\t n} elements, which is just the size of the original array. Since there are $\log_{2} n$ recursions, which also means there are $\log_{2} n$ steps in the recursion tree and at each step we merge {\tt n} number of times, the complexity of {\tt merge sort} is {\tt O($n\cdot \log_{2} n$)}. And to write it simply, the time complexity of the {\tt merge sort} algorithm is {\tt O($n\cdot log(n)$)}.
+
+In addition, {\tt merge sort} is a {\tt stable} sorting algorithm.
+
+\subsection*{Merge Sort vs the rest}
+
+{\tt Merge sort} is faster and more efficient than both {\tt selection} and {\tt insertion sort}. The time complexity of {\tt O($n\cdot log(n)$)} will always be faster than the time complexity of {\tt O($n^2$)}.
+
+\end{document}

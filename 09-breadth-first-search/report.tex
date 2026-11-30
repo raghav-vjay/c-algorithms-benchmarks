@@ -1,0 +1,226 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Breadth-First Search in a Tree in C}
+}
+\author{Raghav Vijay}
+\date{26 February 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+In this report, we will look at the implementation of {\tt breadth-first search} in a tree with the use of a {\tt queue}. We will also look at how we can iterate through a tree, breadth first, one at a time, using a {\tt sequence}.
+
+\section*{The Queue}
+
+In this section, we will briefly look at the changes made to the previously implemented {\tt queue} with the use of {\tt linked lists} and will go over the methods that we use
+
+\subsection*{Queue and Cell Structs}
+
+The previously implemented queue contained {\tt ints}. To make it suitable for use in this project, we simply need to replace the {\tt ints} with {\tt nodes} everywhere, including the methods. It is also necessary for us to call the linked list cells as {\tt cells}, not {\tt nodes}, as that name is already used by the definition of the tree.
+
+\begin{minted}{c}
+    typedef struct cell {
+        node *value;
+        struct cell *next;
+    } cell;
+    
+    typedef struct queue {
+        cell *first;
+        cell *last;
+    } queue;
+\end{minted}
+
+The queue now stores pointers to the notes in the original tree.
+
+\subsection*{enqueue() and dequeue()}
+
+{\tt enqueue()} takes a node as the argument and stores it in the queue. The thing actually being stored is a pointer to the given node, which is in the original tree. 
+
+Similarly, {\tt dequeue()} removes the last node that was added to the queue from the queue and returns it as the output of the method.
+
+It is important to note that, since we are storing only pointers to the original nodes in the tree, when we dequeue, we get back the original node, which we can use to access its subtree.
+
+\section*{Breadth-First Search}
+
+With breadth-first search, we look through the tree one level at a time, from left to right. In such a search, the first value would be the root {\tt tree->root}, then {\tt root->left}, then {\tt root->right} and so on. For example:
+
+\begin{tikzpicture}[every node/.style={circle, draw, minimum size=8mm, inner sep=1pt}]
+
+% Root
+\node (n5) at (0,0) {4};
+
+% Left branch
+\node (n3) at (-3,-2) {2};
+\node (n2) at (-4,-4) {1};
+\node (n4) at (-2,-4) {3};
+
+% Right branch
+\node (n7) at (3,-2) {6};
+\node (n6) at (2,-4) {5};
+\node (n8) at (4,-4) {7};
+
+% Draw pointers (edges)
+\draw (n5) -- (n3);
+\draw (n5) -- (n7);
+\draw (n3) -- (n2);
+\draw (n3) -- (n4);
+\draw (n7) -- (n6);
+\draw (n7) -- (n8);
+
+\end{tikzpicture}
+
+In the tree above, a breadth-first search would result in the output: {\tt 4 2 6 1 3 5 7}
+
+\subsection*{The Implementation}
+
+Here, our goal is to implement a function that prints all the values of a tree using breadth-first traversal, meaning it looks through the entire tree one level at a time. 
+
+\begin{minted}{c}
+    void print_q(tree *tr) { // breadth first
+        if (tr->root == NULL) {
+            return;
+        }
+        queue *q = create_queue();
+        enqueue(q, tr->root);
+        while (!empty(q)) {
+            node *nd = dequeue(q);
+            printf("%d ", nd->value);
+            if (nd->left != NULL) {
+                enqueue(q, nd->left);
+            }
+            if (nd->right != NULL) {
+                enqueue(q, nd->right);
+            }
+        }
+    }
+\end{minted}
+
+To implement {\tt print\_q()}, we first check if the root of the tree is {\tt NULL}. If it is, then the tree is empty, and there is nothing to print, so the function simply returns. Otherwise, we create an empty queue and enqueue the root node. The queue {\tt q} is used to keep track of nodes that we still need to visit in the correct order. This is why a queue is particularly effective for this use. In a queue, the value that was added first is also the first to be removed. This is precisely what ensures that each note is visited in the correct order.
+
+Then, we use a while loop that continues looping until the queue is empty. In each iteration, the first node is dequeued, and its value is printed. If the node has a left pointer, that node is added to the queue. If it has a right pointer, that node is also added to the queue. By doing this, all nodes on the current level are processed before moving to the next level. In the next iteration of the loop, we will dequeue the left pointer and print its value and then enqueue its left and right. In the iteration after that, the same thing is done with the right pointer. It is through the usage of a queue that we are able to navigate through the nodes correctly from left to right.
+
+In summary, this algorithm uses a queue to move through the tree one level at a time. It prints the root first, then all nodes directly below the root, then nodes on the next level, and so on. By enqueuing the left and right pointers as we go, the function ensures that every node is visited in breadth-first order, and the loop ends when the queue is empty, meaning all nodes have been printed.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{tree_drawing.png}
+    \label{fig:tree_drawing}
+\end{figure}
+
+\subsection*{The Output}
+
+The output of {\tt print\_q()} with the given input (which is the same tree as the illustration in the report above) looks as follows:
+
+\begin{minted}{c}
+    int main() {
+        tree *tr = construct_tree();
+        add(tr, 4);
+        add(tr, 2);
+        add(tr, 6);
+        add(tr, 1);
+        add(tr, 3);
+        add(tr, 5);
+        add(tr, 7);
+        print_q(tr);
+        free_tree(tr);
+    }
+\end{minted}
+
+This outputs: {\tt 4 2 6 1 3 5 7}
+
+\section*{Sequence Implementation}
+
+Here, our goal is to implement two functions: {\tt create\_sequence()} and {\tt next()}. We want to be able to iterate through the entire tree, using breadth-first traversal, but one step at a time. We want to be able to get one value from the sequence and then the next when we want to, instead of all the values being given to us at once as a single stream of outputs.
+
+\subsection*{The sequence Data Structure}
+
+To implement this, we need to essentially be able to do what the while loop iterations did, but one iteration at a time. In order to do that, we need to identify what information remains constant and affects the next iteration of the while loop. Since we will call {\tt next()}, and the local variables within it will not be accessible for any calls in the future, our {\tt sequence} data structure must contain all the information that is important for us to carryover from one while Loop iteration to the other.
+
+Looking back at the implementation of {\tt print\_q()}, the only piece of information that is carried over is the queue. The node {\tt nd} is just a means to modify the queue and extract information so we can print it. It is not unique and is rewritten at the very beginning of each iteration. Therefore, our data structure needs to contain only one piece of information, which is the queue {\tt q}, now {\tt sequence->q}.
+
+\begin{minted}{c}
+    typedef struct sequence {
+        queue *q;
+    } sequence;
+\end{minted}
+
+\subsection*{create\_sequence()}
+
+{\tt create\_sequence()} takes a tree {\tt tr} as the argument and creates a sequence for the tree and returns it to the user. It is the sequence that is passed on to {\tt next()} which gives us the values from the sequence. We can implement this in a very similar way to {\tt print\_q()}. We need to do everything that happened before the while loop began. We initiate the queue and enqueue the root.
+
+\begin{minted}{c}
+    sequence *create_sequence(tree *tr) {
+        if (tr->root == NULL) {
+            return NULL;
+        }
+        sequence *seq = (sequence*)malloc(sizeof(sequence));
+        seq->q = create_queue();
+        enqueue(seq->q, tr->root);
+        return seq;
+    }
+\end{minted}
+
+\subsection*{next()}
+
+Here, we only need to do what the while loop did in {\tt print\_q()}. We must dequeue the node whose value we must return and then make the necessary changes to the queue, just as it was done in {\tt print\_q()}. However, we must also ensure that our function tells the user when the sequence is over or if the tree is empty. We do this by returning {\tt -1}, which also implies that we cannot have {\tt -1} present in the tree, so the user can detect the end of the sequence or an empty tree. And finally, we return the value of the node {\tt node->value}.
+
+\begin{minted}{c}
+    int next(sequence* seq) {
+        if (empty(seq->q) || seq == NULL) {
+            return -1;
+        }
+        node *nd = dequeue(seq->q);
+        if (nd->left != NULL) {
+            enqueue(seq->q, nd->left);
+        }
+        if (nd->right != NULL) {
+            enqueue(seq->q, nd->right);
+        }
+        return nd->value;
+    }
+\end{minted}
+
+\subsection*{The Output}
+
+Here, we again use the same tree as the illustration above in the report. We construct the same tree as in the previous example. The input is as follows:
+
+\begin{minted}{c}
+    int main() {
+        // construct the tree as in the illustration above in the report
+        sequence *seq = create_sequence(tr);
+        for (int i = 0; i < 7; i++) {
+            printf("%d ", next(seq));
+        }
+        free_sequence(seq);
+        free_tree(tr);
+    }
+\end{minted}
+
+The output: {\tt 4 2 6 1 3 5 7}
+
+\subsection*{Usage and Restrictions}
+
+Using a {\tt sequence} allows us to get as many values from the tree as we like, process them, take a break or do something else, and then get more values whenever needed. This can be highly useful and effective.
+
+However, there are a few restrictions that one has to keep in mind when working with the sequence. The modifications that you can make to the tree are limited, as this will affect the sequence. Even though the queue in the sequence itself points to the original nodes of the tree, modifications still affect the functioning of a sequence.
+
+You can add a node to the tree, but if you add it to a part of the tree that has already been visited by the sequence and dequeued from the queue, that new node will be missed by the sequence entirely, as if it were never there. However, if you add nodes to a part of the tree that is still a part of the queue, then, since the queue points to the original nodes in the tree itself, the sequence will account for them. This limits where we can add nodes in the tree.
+
+You can remove a node from the tree. If it is removed from a part of the tree that is still in the queue, then it will be accounted for, but if you remove it from a part that has already been visited and dequeued, it will not be accounted for. However, unlike adding a node, removing one poses a greater threat. If you accidentally remove a node that the queue is directly pointing to when you remove it, that specific pointer in the queue will now be pointing to a node that does not exist. This can lead to potential errors further in the program. To avoid this, it is advised not to remove nodes from the original tree after a sequence has been created and is in use.
+
+\end{document}

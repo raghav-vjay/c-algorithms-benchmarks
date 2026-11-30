@@ -1,0 +1,307 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Dijkstra's Algorithm in C}
+}
+\author{Raghav Vijay}
+\date{15 March 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+In this report, we look at how to implement Dijkstra's algorithm to find the shortest path between two cities in Europe. We will explain how the algorithm works, the data structures needed to implement it, and then look at the code along with benchmarks to see its impact.
+
+\section*{What does Dijkstra's Algorithm do?}
+
+Dijkstra's algorithm finds the shortest path from one city to another on a map (graph). It keeps track of the shortest distance to each city that has been visited. At each step, the algorithm selects the city closest to the starting point and explores its neighbours. By doing this, it updates the shortest paths to the cities we have already visited and continues the search until the destination is reached. This ensures we find the shortest path efficiently.
+
+\section*{The Tools for Implementation}
+
+\subsection*{The Data Structures}
+
+To represent the train map with a graph, we need a set of data structures that we can use to store the cities and the connections between them. 
+
+The entire train and city network is stored in a structure called a {\tt map}.
+
+\begin{minted}{c}
+typedef struct map {
+    city **cities;
+    int city_count
+} map;
+\end{minted}
+
+The {\tt map} structure represents the whole graph. It simply stores an {\tt array of pointers} called {\tt cities} to all the cities in the graph. This allows us to organise and access all the cities on the map. The {\tt city\_count} keeps count of the number of cities in the map. This is useful when we are constructing the map for the first time.
+
+It is important to note that we are actually a hash table to organise the cities. This does mean that the actual {\tt map->cities} array is actually storing linked lists. But unlike linked lists, we have made the choice of not having a {\tt first} node, but instead having just an individual city which can point to the next city in the bucket.
+
+Each city in the map is represented by the following data structure:
+
+\begin{minted}{c}
+typedef struct city {
+    char *name;
+    int id;
+    conn *connections;
+    struct city *next; // for the buckets
+} city;
+\end{minted}
+
+The {\tt city} structure stores information about a single city. The {\tt name} stores the name of the city. A unique {\tt id} is assigned to each city; this will be useful later. The {\tt connections} is a pointer to the linked list of connections that the given city has. The {\tt next} pointer is used strictly for the buckets in the {\tt map} and is not to be confused with the connections that a city has.
+
+Then, we define the structure that represents the connections between cities.
+
+\begin{minted}{c}
+typedef struct conn {
+    struct city *dst;
+    uint dist;
+    struct conn *next;
+} conn;
+\end{minted}
+
+The {\tt conn} structure represents a connection from one city to another. The {\tt dst} points to the destination city, while {\tt dist} stores the distance between the two cities. Since a city can have multiple connections, each connection also contains a pointer {\tt next} that points to the next connection in the list.
+
+It is important to keep in mind that a {\tt city} points to one of its {\tt connections} and that one points to the next connection and so on, creating a linked list structure. Similar to the buckets, we do not have a dedicated first node. Each connection is pointed to by a city, so the {\tt dist} is from the city that points to it to the city {\tt dst} that it is pointing to.
+
+Finally, to help implement the algorithm, we define a {\tt path} entry.
+
+\begin{minted}{c}
+    typedef struct path {
+        city *city;
+        city *prev;
+        int dist;
+    } path;
+\end{minted}
+
+The {\tt path} entry helps keep track of the cities in what might be our potential shortest path. It keeps the current {\tt city} and the city in the path that came before it {\tt prev}, along with the current city's distance {\tt dist} from the {\tt origin} city.
+
+\subsection*{A Priority Queue}
+
+To efficiently select the next city to explore, we use a {\tt priority queue}. The priority queue stores the potential {\tt path} entries and always allows us to dequeue the path with the smallest total distance from the origin. This ensures that Dijkstra's algorithm always expands the city that is closest to the source first.
+
+The priority queue is represented by the following structure:
+
+\begin{minted}{c}
+typedef struct heap {
+    path **paths;  
+    int k;       
+    int size;      
+} heap;
+\end{minted}
+
+The priority queue/heap is implemented using a (dynamic) array that stores pointers to the path entries. The {\tt k} is the number of elements in the heap, and {\tt size} is the size of the array. These variables are only used to implement {\tt is\_empty()}, {\tt enqueue()} and {\tt dequeue()}.
+
+This code is recycled from our previous assignment. It works the exact same way, but now instead of comparing the integers, it compares the total distances of the path entries. When we dequeue, the path entry which is closest to our origin city is removed first.
+
+\subsection*{lookup()}
+
+{\tt lookup()} remains mostly the same, but, instead of taking the array of pointers to the city buckets, it takes the whole map itself in order to have access to the {\tt city\_count}. It then uses {\tt city\_count} to assign an {\tt id} to the city. After the city has been added to the map, it increments the counter as well.
+
+\begin{minted}{c}
+city *lookup(map *trains, char *name) {
+    int index = hash(name, MOD);
+    city *c = trains->cities[index];
+    while (c != NULL) {
+        if (strcmp(c->name, name) == 0)
+            return c;
+        c = c->next;
+    }
+    // create new city
+    city *new = (city*)malloc(sizeof(city));
+    new->name = strdup(name);
+    new->connections = NULL;
+    new->id = trains->city_count;
+    // add the city to the bucket
+    new->next = trains->cities[index];
+    trains->cities[index] = new;
+    trains->city_count++;
+    return new;
+}
+\end{minted}
+
+\subsection*{Creating The Map}
+
+The way we create a map remains exactly the same as before. The only thing that has changed is the {\tt lookup()} function that handles the creation of cities and now assigns them an {\tt id} as well.
+
+\section*{Implementing Dijkstra's Algorithm}
+
+The function {\tt dijkstra\_alg()} implements Dijkstra's algorithm. The function takes a origin city {\tt from}, a destination city {\tt to}, and the total number of cities in the map, since that is the maximum number of cities we will ever visit. It returns the {\tt done} array, which contains the shortest paths that were found in the Dijkstra's algorithm process.
+
+\begin{minted}{c}
+path **dijkstra_alg(city *from, city *to, int city_count) {
+    path **done = (path**)malloc(sizeof(path*) * city_count);
+    for (int i = 0; i < city_count; i++) done[i] = NULL;
+
+    heap *hp = construct_heap();
+
+    path *first = (path*)malloc(sizeof(path));
+    first->city = from;
+    first->prev = NULL;
+    first->dist = 0;
+    enqueue(hp, first);
+
+    while (!is_empty(hp)) {
+        path *p = dequeue(hp);
+
+        if (done[p->city->id] != NULL) continue;
+
+        done[p->city->id] = p;
+
+        if (p->city == to) return done;
+
+        conn *connections = p->city->connections;
+        while (connections != NULL) {
+            path *new = (path*)malloc(sizeof(path));
+            new->city = connections->dst;
+            new->prev = p->city;
+            new->dist = connections->dist + p->dist;
+            enqueue(hp, new);
+
+            connections = connections->next;
+        }
+    }
+    return done;
+}
+\end{minted}
+
+Dijkstra's algorithm works by exploring the map (graph) and always expanding the search from the city that is closest to the origin city so far. Instead of exploring the graph randomly and exploring each possible path, the algorithm keeps track of the paths that have already been discovered and always chooses the shortest one to explore next. The fact that it remembers the paths is what makes it so efficient
+
+At the start of the function, we create an array of pointers to paths called {\tt done}. This array is the size of the number of cities in the map, so even in the absolute worst-case scenario, it will never be too small because we never visit the same city twice. Initially, all entries in the array are set to {\tt NULL}.
+
+Next, we construct the {\tt priority queue}/{\tt heap}. The priority queue stores all the paths that we might want to explore next. The algorithm begins by creating the first {\tt path}. This path represents the origin city, so its distance is {\tt 0} and its previous city is {\tt NULL}. This first path is then enqueued to the {\tt heap}.
+
+The main part of the algorithm is the {\tt while} loop, which runs as long as the {\tt heap} is not empty. In each iteration, we dequeue a path from the {\tt priority queue}, as it is the one closest to the origin city. The city that the path is pointing to is the city that we are currently exploring.
+
+Before exploring it further, we check if this city already appears in the {\tt done} array. If it does, we skip it because it means that we have already explored that city, which in turn means that we have already found a shorter path to that city earlier. If it does not appear in the {\tt done} array, we store the path there using its {\tt id} as the index. This was the whole reason why we introduced {\tt id}'s to the cities. This marks that we now know the shortest path from the origin to that city.
+
+After adding the path to the {\tt done} array, we check if this city is the destination city. If it is, the algorithm stops and returns the {\tt done} array.
+
+{\tt Note}: The reason we check for repetition first, and not the destination, is that we add the path to the {\tt done} array only after checking for repetition. So if the path that was dequeued in that iteration is the destination, we need to ensure that it is added to the {\tt done} array first so we can check the path and how long it takes to get to the city using the array that the function returns after checking for the destination.
+
+If the city is not the destination, we look at all of its direct connections. For each of these connections, we create a new {\tt path}. This path stores the destination city of the connection, the current city as the previous city, and the updated distance from the origin. Each of these new paths is then added to the {\tt priority queue} so that they can be explored later.
+
+By repeating this process, the algorithm gradually explores the graph. The {\tt priority queue} ensures that the shortest path is always explored first, while the {\tt done} array ensures that each city is only explored once, which in turn ensures that only the shortest path is stored. When the destination city is reached, the {\tt done} array is returned, where we can check the number of entries it took to get to the destination {\tt entries} and how long the shortest path to the city is ({\tt s}). 
+
+We do this in {\tt main()}, where {\tt done} is the array returned by the function and {\tt to} is the destination city.
+
+\begin{minted}{c}
+    int entries = 0;
+    for (int i = 0; i < city_count; i++) {
+        if (done[i] != NULL)
+            entries++;
+    }
+    int s = done[to->id]->dist;
+\end{minted}
+
+\section*{The Results}
+
+\subsection*{Did we improve?}
+
+Let's run the same benchmarks as we did before to see if we have improved.
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|l|c|c|c}
+\textbf{from} & \textbf{to} & \textbf{shortest path (min)} & \textbf{time ($\mu$s)} & \textbf{entries}\\
+\hline
+Malmö & Göteborg & 153 & 23 & 15\\
+Göteborg & Stockholm & 211 & 25 & 32\\
+Malmö & Stockholm & 273 & 17 & 30\\
+Stockholm & Sundsvall & 327 & 19 & 44\\
+Stockholm & Umeå & 517 & 28 & 48\\
+Göteborg & Sundsvall & 515 & 29 & 46\\
+Sundsvall & Umeå & 190 & 75 & 4\\
+Umeå & Göteborg & 705 & 31 & 36\\
+Göteborg & Umeå & 705 & 33 & 48\\
+Malmö & Kiruna & 1162 & 29 & 52\\
+\end{tabular}
+\label{tab:shortest_paths_dijkstra}
+\caption{Comparison to the Previous Assignment}
+\end{center}
+\end{table}
+
+Do take note that in the previous report, the time was in milliseconds but now the time is in microseconds, which is equal to 0.001 milliseconds. Looking at the data, this is a considerable improvement. We have most certainly made the search function far more efficient by using {\tt Dijkstra's Algorithm}.
+
+\subsection*{A Bigger Scale?}
+
+Since the function is a lot more efficient now, it should work on much larger scales, such as cities all across Europe. We can also use the data to assess the time complexity of {\tt Dijkstra's Algorithm}. The time complexity is related to the number of cities that we have explored, a measure of which is the number of entries in the {\tt done} array. So, for this benchmark, we will pick a specific city in Europe and find the shortest path from that city to any other twelve cities.
+We will order the data by the number of entries.
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|l|c|c|c}
+\textbf{from} & \textbf{to} & \textbf{shortest path (min)} & \textbf{time ($\mu$s)} & \textbf{entries}\\
+\hline
+Malmö & Göteborg & 153 & 19 & 20\\
+Malmö & Stockholm & 273 & 18 & 35\\
+Malmö & Berlin & 424 & 37 & 57\\
+Malmö & Amsterdam & 623 & 42 & 69\\
+Malmö & München & 738 & 42 & 79\\
+Malmö & Warsawa & 731 & 41 & 77\\
+Malmö & Paris & 776 & 51 & 81\\
+Malmö & Budapest & 1081 & 58 & 107\\
+Malmö & Kiruna & 1162 & 63 & 116\\
+Malmö & Barcelona & 1190 & 76 & 118\\
+Malmö & Rom & 1337 & 77 & 123\\
+Malmö & Istanbul & 3285 & 100 & 139\\
+\end{tabular}
+\label{tab:shortest_paths_malmo_ordered}
+\caption{Paths from Malmö to other cities in Europe}
+\end{center}
+\end{table}
+
+\subsection*{Conclusions}
+
+Since the number of entries is the determining factor of the runtime, we let {\tt n} = number of entries and continue to investigate the time complexity.
+
+\begin{table}[!htbp]
+\begin{center}
+\begin{tabular}{c|c|c}
+\textbf{Entries (n)} & \textbf{Time ($\mu$s)} & \textbf{$Time/(n*log(n))$} \\
+\hline
+20  & 19  & 0.32\\
+35  & 18  & 0.14\\
+57  & 37  & 0.16\\
+69  & 42  & 0.14\\
+77  & 41  & 0.12\\
+79  & 42  & 0.12\\
+81  & 51  & 0.14\\
+107 & 58  & 0.12\\
+116 & 63  & 0.11\\
+118 & 76  & 0.14\\
+123 & 77  & 0.13\\
+139 & 100 & 0.15\\
+\end{tabular}
+\label{tab:time_nlogn}
+\end{center}
+\end{table}
+
+Looking at the data, we see that the value of {\tt $Time/(n*log(n))$} remains roughly constant across all benchmark readings. This suggests that the runtime grows proportionally to {\tt $n*log(n)$}. From this, we can conclude that the time complexity of Dijkstra's Algorithm is {\tt $O(n*log(n))$}.
+
+\subsection*{Reasoning About the Time Complexity}
+
+We can also reason about the time complexity based on how the algorithm works.  
+
+Assume we have a map with {\tt n} cities. In each iteration, we dequeue path from the priority queue. If this city has not been visited yet, we add it to the {\tt done} array and add all its immediate neighbors as new paths to the queue. 
+
+Each city is added to {\tt done} only once, so this gives us a factor of {\tt n}. For each city, we also enqueue its neighbors to the queue, and for each path added, the priority queue takes up runtime as well. Enqueue and Dequeue both have time complexities {\tt $O(log(n))$}. So, each enqueue or dequeue operation gives us a factor of {\tt $log(n)$}.
+
+We have {\tt n} entries (cities) and things like enqueueing and dequeueing contribute another factor of {\tt $log(n)$} for each entry (city). That's why we multiple the two factors.
+
+Putting this together, the total work is directly proportional to {\tt $n*log(n)$}, where {\tt n} is the number of entries in the {\tt done} array. This matches what we saw in our benchmarks, where the value of {\tt $time/(n*log(n))$} stayed roughly constant. So, we can conclude that the time complexity of Dijkstra's Algorithm is {\tt $O(n*log(n))$}.
+
+This is a massive improvement compared to our older algorithms in the previous assignment which had an exponential time complexity because they explored all paths. Through {\tt Dijkstra's Algorithm}, we have been able to make our search function drastically faster and more efficient. We can now use it over much larger data-sets with a much improved performance!
+
+\end{document}

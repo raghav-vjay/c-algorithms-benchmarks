@@ -1,0 +1,259 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Report on a Calculator in C}
+}
+\author{Raghav Vijay}
+\date{22 January 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+The goal of this report is to document the implementation of an HP-35 calculator in C. This is done using stacks in C. Additionally, what allows us to implement the calculator using stacks to begin with, is writing mathematical expressions using reverse Polish notation.
+
+\section*{The Basis of the Calculator}
+
+Here, we will discuss the basis of the calculator, which includes stacks, the reverse Polish notation for Mathematical expressions, the operations we can perform on a stack and the positioning of the top pointer. Our goal here is to understand what a stack truly is and what it can do and be used for.
+
+\subsection*{The Stack}
+
+The stack is a data structure in C that is used as the basis for the calculator. It has three attributes: a {\tt pointer to an array}, a {\tt size} and a {\tt pointer to the top of the stack}. In the simplest terms, it is just an array, but instead of accessing the array through index values, we use a top pointer as the main tool to access, edit or perform any operations on the array. It is the pointer that allows us to keep track of the position in the array until which the values, that are entered by the user of the calculator, are assigned. The code for the data structure is as follows:
+
+\begin{minted}{c}
+    typedef struct stack {
+        int top;
+        int size;
+        int *array;
+    } stack;
+\end{minted}
+
+The calculator begins with creating a stack. It is this stack which is essentially forms the base of the calculator through which all the operations are performed. The code for the method that initiates the stack is as follows:
+
+\begin{minted}{c}
+    stack *new_stack(int size) {
+        int *array = (int*)malloc(size*sizeof(int));
+        stack *stk = (stack*)malloc(sizeof(stack));
+        stk->size = size;
+        stk->top = 0;
+        stk->array = array;
+        return stk;
+    }
+\end{minted}
+
+A great way to understand a stack is to visualize it. Imagine a box containing a number. Those boxes "stacked" on top of each other are the stack, where the top pointer points to the top of the stack (more on this later in the report), and the size is the maximum number of boxes you can stack.
+
+The size of the stack also plays an important role. It is in regards to the size that we can create two types of stacks: {\tt Static} and {\tt Dynamic} stacks. More on this later in the report.
+
+\subsection*{The Reverse Polish Notation}
+
+In the reverse Polish notation, mathematical expressions are written with numbers first and then the operation to be performed on them. For example, {\tt 3 + 4} is written as {\tt 3 4 +}. Additionally, as a result of this, any operation symbol can only represent an operation on two numbers, such as {\tt 1 + 2 + 3} is written as {\tt 1 2 3 + +}. A slightly more complex expression such as {\tt (3 * 7) + 6} is written as {\tt 3 7 * 6 +}. The greatest advantage that Polish notation offers is that, when evaluating any expression, the calculator does not need to be programmed with an order of priority in terms of operations; the expressions are simply evaluated in the order that they are written. This is exactly what allows us to implement stack for our calculator in C. The user can enter numbers, and whenever they enter an operation, the last two numbers are used to perform the operation. The process is repeated until the whole expression is evaluated. The expressions for each operation are evaluated as such:
+
+\begin{itemize}
+    \item {\tt a b +  =>  a + b}
+    \item {\tt a b -  =>  a - b}
+    \item {\tt a b *  =>  a * b}
+    \item {\tt a b /  =>  a / b}
+\end{itemize}
+
+\subsection*{The Stack Operations}
+
+We only perform 2 simple operations on the stack: {\tt push()} and {\tt pop()}. The {\tt push()} method takes a value, puts it on top of the stack and moves the top pointer one value up as the stack is now larger. The {\tt pop()} method removes the top value from the stack and moves the top pointer down as the stack in now smaller; it also returns the value which has been removed.
+
+\subsection*{The Top Pointer}
+
+As previously mentioned, the {\tt top pointer} points to the top of the stack, but what exactly is the top of the stack? In this implementation of the stack, it points to one position above the latest, the topmost, element on the stack. Using the boxes analogy from before, the {\tt top pointer} is pointing right above the box on the top of the stack, or rather, where the next box will go. 
+
+This is highly important while implementing {\tt push()} and {\tt pop()}. With {\tt push()}, we simply add the new element to where the pointer is pointing and then move the pointer one element up. With {\tt pop()}, we move the pointer an element down and then return the value of the element at the position. That element will get overwritten when a new element is pushed on the stack.
+
+\section*{Static Stack Implementation}
+
+The key characteristic of a {\tt static stack} is that its size, the size of the array, remains constant. In this section, we will discuss the implementation of the stack, its operations and the pros and cons of using a static stack.
+
+\subsection*{push()}
+
+To implement the {\tt push()} method for a static stack is simple. The arguments for the method are the pointer to the stack {\tt *stk} so that the method can modify the actual stack itself and the value {\tt val} to be pushed on the stack. Since the top pointer points right above the top of the stack, you simply insert the new element at the position of the pointer in the array and then increment the pointer by one position. The code for it is as follows:
+
+\begin{minted}{c}
+    void push(stack *stk, int val) {
+        stk->array[stk->top] = val;
+        stk->top = stk->top + 1;
+    }
+\end{minted}
+
+\subsection*{pop()}
+
+Implementing the {\tt pop()} method for a static stack has a very similar approach. The argument is simply the pointer to the stack {\tt *stk}. We first need to check if the stack is empty. If this is the case, then popping might risk underflow or overwriting some other important information. So, if the stack is empty, we return {\tt -1}. This means that the user cannot enter negative values into the calculator, so it is possible for the code to detect underflow. Then, we decrement the top pointer so it now points to the topmost value on the stack, which we then return. The code for it is as follows:
+
+\begin{minted}{c}
+    int pop(stack *stk) {
+        if (stk->top == 0){
+            return -1; // empty stack
+        }
+    
+        stk->top = stk->top - 1;
+        return stk->array[stk->top];
+    }
+\end{minted}
+
+\subsection*{Pros and Cons}
+
+The advantage of using a {\tt static stack} is that there is no need to check the size and copy the arrays to arrays with different sizes. This reduces the time-complexity of the program. However, on the contrary, this comes at the risk of overflow. If the user enters more values than the size of the stack, it will overflow. Also, deciding on the size of the array becomes a hassle. If the array is too large, it takes up more memory than necessary, and if it is too small, it risks overflow. The downsides of a {\tt static stack} most certainly outweigh the benefits. This is why we can implement a {\tt dynamic stack}.
+
+
+\section*{Dynamic Stack Implementation}
+
+Here, we look at how we can implement the calculator using a {\tt Dynamic Stack} and how it can improve the calculator and reduce risks like overflow.
+
+\subsection*{push()}
+
+The implementation of the {\tt push()} method is almost exactly the same as a static stack in terms of what it does and how it does it. The only difference that makes the stack dynamic is that we first check the size of the stack, which is done by comparing the position of the top pointer and the size of the stack. If the position of the top pointer is equal to the size, it means that after pushing the value, the pointer will be out of the bounds of the array; hence, we allocate a new array which is double the size of the current one and copy all the values from the current array to the new one. Then, we redirect the array pointer to the new one. It is only then that we push the value on the new array. This implementation completely removes the risk of overflow. The code for it is as follows:
+
+\begin{minted}{c}
+    void push(stack *stk, int val) {
+
+        if (stk->top == stk->size) { // check for overflow
+            int size = stk->size * 2;
+            stk->size = size;
+            int *copy = (int*)malloc(size*sizeof(int));
+            for (int i = 0; i < stk->top; i++) { //copy the elements
+                copy[i] = stk->array[i];
+            }
+            free(stk->array);
+            stk->array = copy; // point the array pointer to the new array
+        }
+    
+        stk->array[stk->top] = val;
+        stk->top = stk->top + 1;
+    }
+\end{minted}
+
+\subsection*{pop()}
+
+The implementation of {\tt pop()} is also almost exactly the same as the static stack in what it does and how it does, and also how it checks for underflow. The change we make to make the stack dynamic is that if half or more of the stack is unused, the elements are copied to a smaller array, and then the stack pointer is pointed to the new array. This is done in a similar way to push. We first decrement the pointer and then store the value to be returned in a variable {\tt val}. Then, we compare the position of the top pointer to the size. If the top pointer is equal to or below the halfway point in the stack (stack size / 2), we create an array of half the length and then copy the elements from the original array to the new one and point the array pointer of the stack to the new array. Also, we check that the stack size is greater than one so that an empty array is not created. Then the value {\tt val} is returned. One thing to keep in mind is that in {\tt C}, the result of an integer division is truncated. This implementation keeps us from using more memory than we need, making the program take up less storage. The code is as follows:
+
+\begin{minted}{c}
+    int pop(stack *stk) {
+
+        if (stk->top == 0){
+            return -1; // empty stack
+        }
+    
+        stk->top = stk->top - 1;
+        int val = stk->array[stk->top];
+    
+        if (stk->top <= stk->size / 2 && stk->size >1) {
+            int size = stk->size / 2;
+            stk->size = size;
+            int *copy = (int*)malloc(size*sizeof(int));
+            for (int i = 0; i < stk->top; i++) { // copy the elements
+                copy[i] = stk->array[i]; 
+            }
+            free(stk->array);
+            stk->array = copy; // point the array pointer to the new array
+        }
+    
+        return val;
+    }
+\end{minted}
+
+
+\subsection*{Pros and Cons}
+
+The advantages of using a {\tt Dynamic Stack} are clear. The risk of overflow is eliminated because we extend the stack, and so is the use of excess memory because we shrink the stack. This also solves the issue of having to decide on a fixed stack size for the calculator. The only supposed disadvantage here is that the time complexity might be increased because of the copying of the arrays, but even this gets smoothed out in the long run. But the advantages here far outweigh the disadvantages since a {\tt dynamic stack} solves the big key issues that the {\tt static stack} has.
+
+
+
+\section*{The Calculator}
+
+For the calculator, we begin by creating a stack, which acts as the basis for the calculator. Then, we run a while loop with the condition being a boolean variable {\tt run} which is {\tt true} until the user enters a space " ", upon which {\tt run} is changed to {\tt false} and the loop is terminated. After the user is done, the only value left in the stack is the result, which is returned as we {\tt pop} the element and return it to the user via a {\tt print statement}.
+
+Inside the while loop is the code for the calculator, which takes the input from the user and modifies the stack accordingly. The only 6 possible inputs are: {\tt space} " ", {\tt +}, {\tt -}, {\tt *}, {\tt /} and a value {\tt val} where {\tt val >= 0}. Each of the inputs is handled with a set of code that modifies the stack, using {\tt push()} and {\tt pop()}, that does what the operation is intended to do. Each time a mathematical operand is entered, the top two values in the stack are "popped" and then used to perform the given operation. Then, the result is pushed onto the stack. It is the reverse Polish notation that allows us to do this. The code is as follows:
+
+\begin{minted}{c}
+    while(run) {
+        .
+        .
+        .
+        if (// user enters space " ") {
+            run = false;
+        } else if (// user enters +) {
+            int a = pop(stk);
+            int b = pop(stk);
+            push(stk, a+b);
+        } else if (// user enters -) {
+            int a = pop(stk);
+            int b = pop(stk);
+            push(stk, b-a);
+        } else if (// user enters *) {
+            int a = pop(stk);
+            int b = pop(stk);
+            push(stk, a*b);
+        } else if (// user enters /) {
+            int a = pop(stk);
+            int b = pop(stk);
+            push(stk, b/a);      
+        } else {
+            int val = // value entered by the user;
+            push(stk, val);
+        }
+    }
+    printf("the result is: %d\n\n", pop(stk));
+    printf("I love reversed polish notation, don't you?\n");
+\end{minted}
+
+\subsection*{Example}
+
+The following is an example of what the output of the code looks like in the terminal, given a certain input:
+
+Input: {\tt 4 2 3 * 4 + 4 * + 2 -}
+
+Output as in the terminal:
+
+{\tt 
+
+HP-35 pocket calculator
+
+ > 4
+ 
+ > 2
+ 
+ > 3
+ 
+ > *
+ 
+ > 4
+ 
+ > +
+ 
+ > 4
+ 
+ > *
+ 
+ > +
+ 
+ > 2
+ 
+ > -
+ 
+ > 
+ 
+the result is: 42
+
+
+I love reversed polish notation, don't you?}
+
+\end{document}

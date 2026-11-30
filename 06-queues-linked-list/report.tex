@@ -1,0 +1,228 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Queues in C}
+}
+\author{Raghav Vijay}
+\date{16 February 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+The goal of this report is to investigate {\tt queues} in {\tt C}. We will look at what a queue is, how we can implement it using a {\tt linked list}, what methods we can implement, and how the effectiveness of those methods can be improved.
+
+\section*{Queues and Methods}
+
+Here, we discuss one way to implement a queue using linked lists. We will look at an improved alternative later in the report.
+
+\subsection*{What is a Queue?}
+
+A {\tt queue} is a datatype that is similar to a stack. In a stack, we can push elements, like stacking boxes on top of one another, and pop, taking the top-most box off. In a stack, the element being "popped" is the one that was added last. The latest element gets removed. However, in a queue, the element that is removed is the first element that was added. 
+
+A queue has elements like a stack and has two main methods: {\tt enqueue} and {\tt dequeue}. {\tt enqueue} adds an element to the end of the linked list; this is the latest element added. {\tt dequeue} removes an element from the beginning of the linked list. The elements in the beginning are also the first elements added, so they get removed first. The oldest elements added are the ones that we remove first. Because of this structure, a queue is also referred to as {\tt FIFO} - first in, first out. What goes in first also comes out first.
+
+A queue in this implementation just points to the first {\tt node} in a linked list, such:
+
+\begin{minted}{c}
+    typedef struct node {
+        int value;
+        struct node *next;
+    } node;
+    
+    typedef struct queue {
+        node *first;
+    } queue;
+\end{minted}
+
+\subsection*{empty()}
+
+This method takes the list as an argument and returns whether the queue is empty. A simple way to check is to just see if the first node is present. If it is {\tt NULL}, the linked list, and hence, the queue is empty.
+
+\begin{minted}{c}
+    bool empty(queue *q) {
+        return q->first == NULL;
+    }
+\end{minted}
+
+\subsection*{enqueue()}
+
+Our goal here is to add the element {\tt v}, given as an argument, to the end of a linked list. We begin by creating a {\tt Node} whose {\tt value} will be the new element and {\tt next} will be {\tt NULL} since it will be placed at the end. Now to traverse the list, we create two nodes: {\tt nxt} and {\tt prv}. We use a while loop to get to the end of the list by incrementing both the nodes in the list, where {\tt prv} points to the node behind {\tt nxt}, it will become {\tt NULL} as it reaches the end of the queue. Then, we simply add the next element to the {\tt next} of {\tt prv} as that is the end of the list. However, if {\tt prv} is {\tt NULL}, the list is empty, in which case, we add the element as the first in the list. We have to traverse the whole queue to just add an element, meaning that this is not a very effective process. We look at improvements further in the report.
+
+\begin{minted}{c}
+    void enqueue(queue* q, int v) {
+        node *nd = malloc(sizeof(node));
+        nd->value = v;
+        nd->next = NULL;
+        node *prv = NULL;
+        node *nxt = q->first;
+        while (nxt != NULL) {
+            prv = nxt;
+            nxt = nxt->next;
+        }
+        if (prv != NULL) {
+            prv->next = nd;
+        } else {
+            q->first = nd;
+        }
+    }
+\end{minted}
+
+\subsection*{dequeue()}
+
+To remove an element from the beginning of the queue (given that it is not empty), we begin by creating a node {\tt nd}, making it equal to the first node in the queue. Then, to remove the first element, we just repoint the {\tt first} pointer to the {\tt nd->next}, which is the second element. We then return the value of the first element from {\tt nd}. If the queue is empty, the code under the if statement does not execute, and a {\tt 0} is returned to indicate that the queue is empty. This takes a constant amount of time regardless of the size of the queue and, hence, is a very efficient process.
+
+\begin{minted}{c}
+    int dequeue(queue *q) {
+        int res = 0;
+        if (!empty(q)) {
+            node *nd = q->first;
+            res = nd->value;
+            q->first = nd->next;
+            free(nd);
+        }
+        return res;
+    }
+\end{minted}
+
+\section*{An Improved Implementation}
+
+When we enqueue an element, we have to traverse the entire list to get to the last element, just to add that given element. However, in the {\tt queue} data structure, we can add a pointer {\tt last} node in the list as such:
+
+\begin{minted}{c}
+    typedef struct queue {
+        node *first;
+        node *last;
+    } queue;
+\end{minted}
+
+We can use this to access the last element and enqueue without having to traverse the list. Since we have removed the part of the process that took the most time, {\tt enqueue} is a lot more efficient now, with a constant time complexity.
+
+We need to adjust the methods so that they modify the {\tt pointer} when necessary. We can change {\tt enqueue} as follows:
+
+\begin{minted}{c}
+    void enqueue(queue* q, int v) {
+        node *nd = malloc(sizeof(node));
+        nd->value = v;
+        nd->next = NULL;
+        if (q->last != NULL) {
+            q->last->next = nd;
+        } else {
+            q->first = nd;
+        }
+        q->last = nd;
+    }
+\end{minted}
+    
+\section*{Benchmark and Main}
+
+Here, our aim is to see how long it takes to {\tt enqueue} elements to a queue depending on the size of the queue. We will look at the {\tt benchmark()} method, where we time the {\tt queue} method, and look at {\tt main}, where we work with different queue sizes and use the benchmark.
+
+\subsection*{benchmark()}
+
+{\tt benchmark()} takes the size of a queue as an argument. It first initiates an empty queue. Then, it starts the clock, using a for loop (with {\tt $size_q$} number of iterations), it {\tt enqueues} a new element with each iteration of the loop. It then stops the clock and returns the time in {\tt nanoseconds}. The code is as follows:
+
+\begin{minted}{c}
+    long benchmark(int size_q) {
+    queue *q = create_queue();
+    // start clock
+    for (int i = 0; i <= size_q; i++) enqueue(q, i+1);
+    // stop clock
+    queue_free(q);
+    // return the time in nanoseconds
+}
+\end{minted}
+
+\subsection*{main()}
+
+In {\tt main()}, we have an array of sizes we want to test. For each size, we run a loop where we call {\tt benchmark()} for that size and keep the minimum time it took to enqueue all the elements for the given size. We take the minimum as it is the most consistent and clear result, and it helps us avoid background noise from any process or operations happening. We then print the sizes alongside the $mintime/size_q$, since that is the average time it took to add a given element to a queue of that given size $size_q$.
+
+\section*{The Results}
+
+\subsection*{Without the $last$ pointer}
+
+When we enqueue a number of elements into an empty queue (without a {\tt last} pointer) to form a list of $size_q$, we get the following results:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{No. of Elements ($size_q$)} & \textbf{$Runtime/size_q$ (ns/n)}\\
+\hline
+  1000      &  600 \\
+  2000      &  1300 \\
+  4000      &  2400 \\
+  8000      &  4900 \\
+  16000      & 10000 \\
+  32000      & 19800 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=12cm,
+    height=8cm,
+    xlabel={No. of Elements ($size_q$)},
+    ylabel={$Runtime/size_q$ (ns/n)},
+    xmode=log,
+    ymode=log,
+    log basis x={10},
+    log basis y={10},
+    grid=major,
+    mark size=3pt,
+]
+\addplot[
+    mark=*,
+]
+coordinates {
+    (1000,600)
+    (2000,1300)
+    (4000,2400)
+    (8000,4900)
+    (16000,10000)
+    (32000,19800)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Log-Log Plot of No. of Elements ($size_q$) vs$Runtime/size_q$ (ns/n)}
+\end{figure}
+
+As we can see in the results, the runtime is directly proportional to the size of the queue that we {\tt enqueue} to. The graph is linear and, looking at the data, the $average$ time to add an element to the queue doubles as the size of the queue doubles. From this, we can conclude that this version of {\tt enqueue()}, without the {\tt last} pointer, has a time complexity of {\tt O(n)}.
+
+\subsection*{With the $last$ pointer}
+
+When we enqueue a number of elements into an empty queue (with a {\tt last} pointer), where we just add the element directly to the end without traversing the entire queue, to form a list of $size_q$, we get the following results:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{No. of Elements ($size_q$)} & \textbf{$Runtime/size_q$ (ns/n)}\\
+\hline
+  1000      &  12 \\
+  2000      &  13 \\
+  4000      &  13 \\
+  8000      &  13 \\
+  16000      & 13 \\
+  32000      & 27 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+Looking at the results, the time it takes to enqueue a given element remains almost perfectly constant (except for the anomaly at the last data point), unaffected by the size of the queue. This is because we don't need to traverse the array at all, we just access the last element directly, add the element to it and update the {\tt last} pointer. This allows us to achieve a far better and more efficient time complexity of {\tt O(1)}. Making this implementation a lot more effective.
+
+\end{document}

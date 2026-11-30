@@ -1,0 +1,474 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Hash Tables in C}
+}
+\author{Raghav Vijay}
+\date{8 March 2029}
+
+\maketitle
+
+\section*{Introduction}
+
+In this report, we will work with postcodes and how we can store them and use them efficiently. We will look at different ways to store them, and how to most efficiently search for a given postcode in the data structure where it is stored. One of the key goals of the report is to look at a {\tt hash} function and see how it can help us improve our efficiency, both in terms of storage and time. We will look at various implementations such as a basic {\tt array}, different ways of using that array, a bucket implementation and another potentially better implementation, using a hash function.
+
+\section*{Data Structures and Benchmarks}
+
+\subsection*{The Postcodes}
+
+The postcodes are stored in a {\tt CSV} file called {\tt postnummer.csv}. And they look something like:
+
+111 15,STOCKHOLM           ,3
+
+111 20,STOCKHOLM           ,50
+
+111 21,STOCKHOLM           ,344
+
+.
+
+.
+
+.
+
+
+984 94,LOVIKKA             ,85
+
+984 95,MUODOSLOMPOLO       ,91
+
+984 99,PAJALA              ,200
+
+The first column is the postcode itself. The second is the name of the area and the last is the population.
+
+\subsection*{Data Structures}
+
+We have two main data structures that we will store the information in: {\tt areas} and {\tt codes}
+
+\begin{minted}{c}
+    typedef struct area {
+        char *name;
+        char *zip;
+        int pop;
+    } area;
+    
+    typedef struct codes {
+        area *areas;
+        int n;
+    } codes;
+\end{minted}
+
+The {\tt area} contains the information about a given area. Whereas codes have an array of areas called {\tt areas}. In codes, {\tt n} is the number of areas in the array. It is not the size of the array. This is not the final form of the data structures; depending on the implementation, we will make changes to them. These changes will be specified when they are made. If those changes will be maintained for the rest of the report, that will be mentioned as well.
+
+\subsection*{Reading The File}
+
+One of the most crucial parts of the entire report is how we stored the information, and in order to do that, we need to read the file first, and this is how we do it:
+
+\begin{minted}{c}
+    codes *read_postcodes(char *file) {
+        codes *postnr = (codes*)malloc(sizeof(codes));
+        area *areas = (area*)malloc(sizeof(area)*AREAS);
+        FILE *fptr = fopen(file, "r");
+        int k = 0;
+        char *lineptr = malloc(sizeof(char)*BUFFER);
+        size_t n = BUFFER;
+        while((k < AREAS) && (getline(&lineptr, &n, fptr) > 0)) {
+            char *copy = (char*)malloc(sizeof(char)*n);
+            strcpy(copy, lineptr);
+            area a;
+            a.zip = strdup(strtok(copy, ","));
+            a.name = strdup(strtok(NULL, ","));
+            a.pop = atoi(strtok(NULL, ","));
+            areas[k++] = a;
+        }
+        fclose(fptr);
+        postnr->areas = areas;
+        postnr->n = k;
+        return postnr;
+    }
+\end{minted}
+
+In the beginning, before the while loop, we initiate the data structures and the array. We allocate space for them and initiate all the other necessary variables as well that will be required to read the file. Inside the while loop is where the more important stuff happens. We create a {\tt area}. We moved through the file one line at a time, and for any given line we assign its {\tt ZIP Code} and {\tt name} as a {\tt char} for now and its {\tt population as an int}. As we do this, we store the areas in our array, one index at a time. We assigned this array to the. {\tt codes} data structure, and initiate other necessary variables, such as {\tt k}.
+
+Additionally, the size of our array {\tt areas} right now is set to {\tt 10000}.
+
+Inside the while loop is where most of our changes happen since that is where we control how our data is stored. Similar to the data structures, changes will be made to this method, and the updates will be clearly mentioned.
+
+\subsection*{Benchmarking}
+
+When we refer to benchmarking, we talk about timing a certain operation. For almost all the implementations in this report, they are all timed almost the exact same way. This is how:
+
+\begin{minted}{c}
+    long benchmark( // arguments) {
+        // initiate necessary variables and data structure
+        // clock start
+        for (int i = 0; i < loop; i++) {
+            //perform operations
+        }
+        // clock stop
+        // free variables
+        // return time
+    }
+\end{minted}
+
+Then, in {\tt main()}, we call the benchmark multiple times and take the minimum run-time since that is the clearest and the most consistent reading. That is the time that we return and show.
+
+Furthermore, there will be more specific benchmarks for different implementations. But, they will be talked about in the further sections when used.
+
+\section*{Char vs Int}
+
+\subsection*{Char}
+
+Right now, we have stored our zip values as {\tt char}. Meaning that when we implement linear search or binary search for look up, we must use {\tt strcmp()}. Since our data is already sorted, it allows us to implement a binary search as well. The implementation for both of them look like:
+
+\begin{minted}{c}
+    bool linear_search(codes *postnr, char *key) {
+        for (int i = 0; i < postnr->n; i++) {
+            if (strcmp(postnr->areas[i].zip, key) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    bool binary_search(codes *postnr, char *key) {
+        int first = 0;
+        int last = postnr->n - 1;
+        while (true) {
+            int index = (first + last) / 2;
+            int cmp = strcmp(postnr->areas[index].zip, key);
+            if (cmp == 0) {
+                return true;
+            } 
+            if (cmp < 0 && index < last) {
+                first = index + 1; 
+                continue;
+            }
+            if (cmp > 0 && index > first) {
+                last = index - 1;
+                continue;
+            }
+            return false;
+        }
+    }
+\end{minted}
+
+This is just a code from our previous assignment that I have recycled, where I have just replaced the comparisons with {\tt strcmp}. For the benchmark, we will be timing how long it takes to look up for two given numbers, {\tt 111 15} and {\tt 98499}, which are both at separate ends of the list. This will give us a good idea of the time complexity of both of the lookup functions. The results are as follows.
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Zip Code (Char)} & \textbf{Linear search (ns)} & \textbf{Binary search (ns)}\\
+\hline
+111 15 & 4 & 96\\
+984 99 & 30000 & 140\\
+\end{tabular}
+\end{center}
+\end{table}
+
+The first number clearly took less time than the one at the very end for linear search, which has a time complexity of {\tt O(n)}, whereas binary search has a time complexity of {\tt O(log(n))}
+
+
+\subsection*{Int}
+
+If we can convert the ZIP Codes from {\tt char} to {\tt int}, we can implement linear search and binary search very easily because we are then just working with numbers. We can convert the ZIP Code by changing the code as follows when we initiate {\tt a.zip} when we read the file:\
+
+\begin{minted}{c}
+    char *zip = strdup(strtok(copy, ","));
+    a.zip = atoi(zip)*100 + atoi(zip+3);
+\end{minted}
+
+Since we are now working with {\tt int}, we can implement both of the lookup methods by replacing string comparison with the actual direct comparison of the ZIP Code and the key. When we run the benchmarks with this implementation, we get the following results
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Zip Code (Int)} & \textbf{Linear search (ns)} & \textbf{Binary search (ns)}\\
+\hline
+11115 & 3 & 57\\
+98499 & 12000 & 100\\
+\end{tabular}
+\end{center}
+\end{table}
+
+The time complexities, of course, remain the exact same as before, since the data itself or the look of the method has not changed. But converting the ZIP Code to an integer has made a noticeable improvement. For this reason, {\tt we will be converting ZIP Codes to end for the rest of this report. This is a permanent modification to the file reading function}.
+
+\section*{Key as Index}
+
+So far, we have created an array, we take the ZIP Codes and add them one at a time as we move one step at a time through that given array. And then we have to implement a lookup. But if we change how we stored the values, we might be able to improve the speed of lookup significantly. Take note that all the ZIP Codes, as numbers, have a ceiling of {\tt 100000}. There is no ZIP Code larger than {\tt 100000}. We can use this to our advantage by creating an array that is the size of a {\tt 100000}. Because of this, we can use the ZIP Code itself as the index number. So, when we implement a lookup, we can simply look at the key to look for as the index to look at. That is the only value we will have to check. If there is something there, the key is in the array and vice versa.
+
+To do this, when we put the area in the array in {\tt read\_postcodes()}, we simply replace that line with: {\tt areas[a.zip] = a}. And now we can implement our lookup:
+
+\begin{minted}{c}
+    bool lookup(codes *postnr, int key) {
+        return postnr->areas[key].zip == key;
+    }
+\end{minted}
+
+Since it is a single statement, it is going to be extremely fast and efficient. The benchmarks are as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Zip Code (Int)} & \textbf{Runtime (ns)} \\
+\hline
+11115 & 2 \\
+98499 & 2 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+From the data, and through simple logic, since we don't have to traverse the array, we can conclude that this version of {\tt lookup()} has a time complexity of {\tt O(1)}.
+
+\subsection*{The Downsides}
+
+The biggest downside of this implementation is that 90\% of the whole array is completely empty and unused. At a large practical scale, this is highly inefficient and not usable. We must find a way to strike a balance between memory usage and time efficiency.
+
+\section*{Hashing and Collisions}
+
+A hash function is a way of taking a key and converting it into an index in an array. The idea is very similar to the implementation in the previous section, where we used the ZIP Code itself as the index. That gave us extremely fast lookups because we immediately knew where to check in the array. However, that approach required a very large array where most of the spots were empty. Hashing allows us to keep the same idea of direct access, but have a relatively "balanced" size of array.
+
+Instead of using the key directly as the index, we apply a "function" to it that maps the key into a smaller range of numbers. In our case, the simplest possible hash function is taking the ZIP Code and computing the remainder when dividing it by the size of the array (which is exactly what \% does!). If the array has size {\tt mod}, the index becomes {\tt zip \% mod}. This means that every ZIP Code will be put in the position with an index value between {\tt 0} and {\tt mod-1}. We can then store the {\tt area} at that index in the array. When we want to look up a key, we simply compute the same hash value and check the corresponding index.
+
+One important thing to note is that a hash function does not guarantee that every key will map to a unique index of its own. Because we are mapping many possible ZIP Codes into a smaller array, it is possible that two different ZIP Codes produce the same index when we hash them. When this happens, we say that a collision has occurred. Collisions are unavoidable when hashing, and the goal is not to eliminate them completely, but rather to keep them as few as possible. A good hash function distributes the keys evenly across the array so that no single index becomes overloaded.
+
+To better understand how many collisions we get for a given array size, we implement the following function:
+
+\begin{minted}{c}
+    void collisions(codes *postnr, int mod) {
+        int mx = 20;
+        int *data = (int*)malloc(sizeof(int)*mod);
+        int *cols = (int*)malloc(sizeof(int)*mx);
+        // Initialise both the arrays to all 0's
+        for (int i = 0; i < postnr->n; i++) {
+            int index = (postnr->areas[i].zip)%mod;
+            data[index]++;
+        }
+        for(int i = 0; i < mod; i++) {
+            if (data[i] < mx)
+                cols[data[i]]++;
+        }
+        // print the data from cols
+    }
+\end{minted}
+
+This function helps us investigate how the hash function distributes the ZIP Codes across the array. In the beginning, we create two arrays. The first one, {\tt data}, has size {\tt mod} and mimics the array that we would have stored the actual values in if we were implementing the function. It keeps track of how many keys are assigned to any given index in the array for that given {\tt mod} value. This is like a simulation of what would actually happen if we were to implement it. The second array, {\tt cols}, is used only for statistics. It keeps track of how many buckets have a certain number of entires and hence, collisions. We also define {\tt mx = 20}, which means we only track collision counts up to 19.
+
+Next, we initialise both arrays to all zeros. This is important because we use the values as counters. The {\tt data} array will count how many ZIP Codes end up in each bucket, while {\tt cols} will later count how many buckets have a certain number of collisions.
+
+We then iterate through all the areas stored in {\tt postnr}. For each area, we compute its hashed index using {\tt zip \% mod}. This gives us the bucket where the ZIP Code would be placed in the hash table. Every time a ZIP Code maps to that index, we increment {\tt data[index]}. After this loop finishes, {\tt data[i]} tells us how many ZIP Codes were mapped to any given index {\tt i}. If the value is greater than one, it means multiple keys ended up getting assigned the same index, which is exactly a collision.
+
+In the next step, we analyse the distribution. We loop through the {\tt data} array and look at how many entries each index has. If the number of entries is smaller than {\tt mx}, we increment {\tt cols[data[i]]}. This means that {\tt cols[k]} stores the number of indexes that contain exactly {\tt k} entries.
+
+Finally, we print the results. The output shows how many indexes have one entry, how many have two entries (which is 1 collision), and so on. This gives us a clear picture of how well the hash function distributes the keys. Ideally, most buckets should contain either zero or one entry, and only a small number should contain multiple entries. If we see many buckets with large numbers of entries, it means that our hash function or array size is not distributing the data very evenly.
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c|c|c|c|c}
+\textbf{Collisions} & \textbf{10000} & \textbf{12345} & \textbf{17389} & \textbf{20000} & \textbf{41539} & \textbf{80000} \\
+\hline
+1  & 2050 & 4997 & 6352 & 4180 & 8527 & 9243 \\
+2  & 1130 & 1804 & 1414 & 1471 & 559  & 216 \\
+3  & 545  & 311  & 161  & 509  & 10   & 0 \\
+4  & 334  & 33   & 3    & 194  & 0    & 0 \\
+5  & 203  & 1    & 0    & 50   & 0    & 0 \\
+6  & 99   & 0    & 0    & 0    & 0    & 0 \\
+7  & 56   & 0    & 0    & 0    & 0    & 0 \\
+8  & 39   & 0    & 0    & 0    & 0    & 0 \\
+9  & 9    & 0    & 0    & 0    & 0    & 0 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+There were no indexes where more than nine values were assigned, so we removed those redundant rows. As we can see, using a big array results in a better distribution since we get fewer collisions, so the hash function is a lot about finding a balance between time, efficiency and memory efficiency. 
+
+\section*{Handling Collisions}
+
+\subsection*{Handling Collisions}
+
+As we discussed before, collisions happen when two different ZIP Codes end up at the same index in the hash table. In the previous implementation, we only counted collisions, but we didn't do anything about it. Now we need a way to store multiple values in the same index, which we call a {\tt bucket}. Each bucket can hold one or more areas that get assigned the same index.
+
+Our approach is to make it so that every bucket in the hash table points to a linked list of areas instead of a single area. This allows us to handle collisions naturally by just adding new areas to the list.
+
+To do this, we changed the {\tt codes} data structure. Instead of having {\tt areas} as a simple array of {\tt areas}, we now have an array of pointers to linked lists, one list per bucket:
+
+\begin{minted}{c}
+    typedef struct codes {
+        linked **areas;
+        int n;
+        int mod;
+    } codes;
+\end{minted}
+
+For the linked lists, we recycled code from the previous assignment and changed it so that instead of storing {\tt ints}, they now store {\tt areas}.
+
+We also initialize the array {\tt areas} as all {\tt NULL}.
+
+\begin{minted}{c}
+    linked **areas = (linked**)malloc(sizeof(linked*)*mod);
+    for (int i = 0; i < mod; i++) areas[i] = NULL;
+\end{minted}
+
+Here, {\tt areas[index]} points to a linked list that contains all the ZIP Codes that belong to that bucket. {\tt n} is still the total number of areas, and {\tt mod} is the size of the array {\tt areas} in which we store the areas. Having a {\tt NULL} tell us whether the linked list exists already or not.
+
+When we read the file, we first compute the hash index using {\tt zip \% mod}. This tells us which bucket the area belongs to. Then, we check if the linked list for that bucket already exists. If it hasn't, we create a new linked list. After that, we simply add the area to the linked list:
+
+\begin{minted}{c}
+    int index = a.zip % mod;
+    if (areas[index] == NULL) {
+        areas[index] = linked_create();
+    }
+    linked_add(areas[index], a);
+\end{minted}
+
+This way, if multiple ZIP Codes get assigned to the same bucket, they all get stored in that bucket’s linked list. This way, we can handle as many collisions as needed.
+
+Looking up a ZIP Code now also uses the hash function. We first compute the bucket index, and then check if the linked list at that bucket exists. If it doesn't, the ZIP Code is definitely not in the table. If the linked list exists, we search through it using {\tt linked\_find}:
+
+\begin{minted}{c}
+    bool lookup(codes *postnr, int key) {
+        int index = key % postnr->mod;
+        if (postnr->areas[index] == NULL) {
+            return false;
+        }
+        return linked_find(postnr->areas[index], key);
+    }
+\end{minted}
+
+This keeps the lookup very fast. Most of the time, the linked lists in each bucket are very short because a good hash function distributes the keys evenly. So in practice, even with collisions, lookups are almost as fast as the previous implementation with a single entry per bucket. And importantly, now we can store all the ZIP Codes without worrying about collisions overwriting anything. The benchmark is as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c}
+\textbf{Mod} & \textbf{Runtime (ns)} \\
+\hline
+10000 & 8.70   \\
+20000 & 5.10   \\
+40000 & 5.10   \\
+80000 & 5.20   \\
+\end{tabular}
+\end{center}
+\caption{Benchmark results for key 11115}
+\end{table}
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c}
+\textbf{Mod} & \textbf{Runtime (ns)} \\
+\hline
+10000 & 5.50   \\
+20000 & 5.10   \\
+40000 & 5.10   \\
+80000 & 5.20   \\
+\end{tabular}
+\end{center}
+\caption{Benchmark results for key 98499}
+\end{table}
+
+Through hashing and handling collisions with buckets, we have achieved almost the same efficiency as the "keys as the index" implementation, but at a fraction of the memory cost. This also means that the time complexity of {\tt lookup()} is {\tt O(1)}. This way, we have struck a great balance between time efficiency and memory efficiency.
+
+\section*{A Better Solution?}
+
+A potentially more efficient way of handling collisions is to use the array itself without creating separate linked lists or buckets. The idea is that when two ZIP Codes hash to the same index, instead of creating a separate list, we just start at the hashed index and move forward in the array until we find an empty spot. This empty spot is where the new area is placed. When looking up a key, we do the same: start at the hashed index and move forward until we either find the key or hit an empty slot.
+
+The efficiency of this method depends on the size of the array. If the array is large enough, for example, twice as big as the number of ZIP Codes we need to store, most keys are found in the first few positions. If the array is too small, we might end up examining hundreds of entries to find the correct one, and if the array is completely full, there is no room to insert new areas at all.
+
+To identify if a given spot is empty, we initialise the array with areas that are all redundant.
+
+\begin{minted}{c}
+    area *areas = (area*)malloc(sizeof(area)*mod);
+    for (int i = 0; i < mod; i++) {
+        areas[i].zip = 0;
+        areas[i].name = NULL;
+        areas[i].pop = 0;
+    }
+\end{minted}
+
+Here, we implement this by first computing the index using {\tt zip \% mod}. If that index is empty, the area is placed there. If it is already occupied, we simply increment the index until we find an empty slot where {\tt areas[index].zip == 0}. But if we reach an index that is greater than the size of the array, {\tt mod}, then we just wrap around the array, which is why we increment by {\tt (index + 1) \% mod}, not just {\tt index += 1}. The implementation is as follows:
+
+\begin{minted}{c}
+    int index = a.zip % mod;
+    while (areas[index].zip != 0) {
+        index = (index + 1) % mod;
+    }
+    areas[index] = a;
+\end{minted}
+
+Looking up a ZIP Code works in the same way. We start at the hashed index and check each slot. If we find the key, we return true. If we hit an empty slot, the key is definitely not in the table:
+
+\begin{minted}{c}
+bool lookup(codes *postnr, int key) {
+    int index = key % postnr->mod;
+    while (true) {
+        if (postnr->areas[index].zip == key) return true;
+        if (postnr->areas[index].zip == 0) return false;
+        index = (index + 1) % postnr->mod;
+    }
+}
+\end{minted}
+
+To investigate how many entries need to be examined before finding a key, we use the {\tt step\_through} function. It counts the number of steps taken from the hashed index until the key is found or an empty slot is reached. We do this by doing the exact same thing that look up does, but we run a counter alongside the while loop, and instead of returning {\tt true} or {\tt false}, we return the value of the counter. 
+
+\begin{minted}{c}
+    int step_through(codes *postnr, int key) {
+    int steps = 0;
+    int index = key % postnr->mod;
+    while (true) {
+        steps++;
+        if (postnr->areas[index].zip == key) {
+            return steps;
+        }
+        if (postnr->areas[index].zip == 0) {
+            return steps;
+        }
+        index = (index + 1) % postnr->mod;
+    }
+}
+\end{minted}
+
+By running this with different array sizes, we can see how the size affects efficiency. For a large array, most keys are found in very few steps. As the array size decreases, the number of steps increases, and {\tt lookup} becomes slower.
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Mod} & \textbf{Steps} & \textbf{Runtime (ns)} \\
+\hline
+10000 & 1    & 3.30   \\
+20000 & 1    & 2.50   \\
+40000 & 1    & 2.50   \\
+80000 & 1    & 2.50   \\
+\end{tabular}
+\end{center}
+\caption{Benchmark results for key 11115}
+\end{table}
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Mod} & \textbf{Steps} & \textbf{Runtime (ns)} \\
+\hline
+10000 & 1709 & 6580 \\
+20000 & 18   & 52  \\
+40000 & 5    & 10  \\
+80000 & 5    & 10  \\
+\end{tabular}
+\end{center}
+\caption{Benchmark results for key 98499}
+\end{table}
+
+If we compare this implementation to the original version with separate buckets (linked lists), the differences are clear. Using the array itself avoids the extra memory and overusing linked lists, which can make lookups faster and improve cache performance. On the other hand, the array method needs a carefully chosen size. If it is too small, searches can become long and inefficient. The bucket version always works no matter what, because each key goes into its own list, but it can use more memory, and sometimes takes a bit longer to find a key because you have to go through the list. By testing different array sizes and counting the number of steps needed to find keys, we can see these trade-offs clearly in the results.
+
+In conclusion, this implementation is relatively better since it takes up less memory than the linked lists, even if you use a bigger array, because you're not using any linked lists at all. It is also possibly more time-efficient if you choose an array size correctly, which is clearly reflected by the benchmark results as well.
+
+\end{document}

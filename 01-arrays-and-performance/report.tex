@@ -1,0 +1,179 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Report on Arrays and Performance in C}
+}
+\author{Raghav Vijay}
+\date{16 January 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+The goal of this report is to perform certain operations on arrays in C, see how long they take and find the time complexity. The 3 operations tested in this report are as follows:
+
+\begin{itemize}
+\item {\tt Random Access}: reading or writing a value at a random location in an array.
+\item {\tt Search}: searching through an array looking for an item.
+\item {\tt Duplicates}: finding all duplicates in an array.
+\end{itemize}
+
+\section*{Testing Methods}
+
+\subsection*{The clock and timing the operation}
+
+For the clock, the idea is to simply start a timer before we perform the operation and then to stop it after the operation on the array is performed.
+
+However, this method includes the time it took to start and stop the clock too. To overcome that issue, we run a loop and perform the same operation multiple times within the runtime of the clock as such:
+
+\begin{minted}{c}
+    long test() {
+        struct timespec t_start, t_stop;
+
+        clock_gettime(CLOCK_MONOTONIC, &t_start);
+        /*
+        for (...) operation
+        */
+        clock_gettime(CLOCK_MONOTONIC, &t_stop);
+        
+        long wall = nano_seconds(&t_start, &t_stop);
+        return wall;
+    }
+\end{minted}
+
+\subsection*{Reporting the time}
+
+Firstly, we create a test method where the operations with the clock and the loop is performed. In this method, we create the array to be tested as per the desired size, and then, if required, an array with random index values for the first array values is created to test the operation fairly. Then, in the {\tt main} method, the goal is to test the method for arrays of different sizes.
+
+We only use the minimum time it took to perform the operation since it is the most consistent. The array is tested multiple times to get a more accurate reading. The minimum time is divided by how many times the loop ran to give the time in nanoseconds per element in the array {\tt (ns/n)}.
+
+\section*{Random Access}
+
+Here, we investigate how long it takes to read a random element from an
+array.
+
+\subsection*{The code for the test method}
+
+{\tt n} is the size of the array to be tested, and {\tt loop} is how many times we test the operation. {\tt array} is the array of the size n to be tested and {\tt indx} is the array of random index values of the size loop for the test operation. The following is the relevant code snippet of the clock and operation loop:
+
+\begin{minted}{c}
+    // clock start
+    for (int i = 0; i < loop; i++) sum += array[indx[i]];
+    // clock stop
+\end{minted}
+
+\subsection*{Time and Conclusion}
+ 
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Array size (n)} & \textbf{Operation time (ns/n)} & \textbf{ratio to previous time}\\
+\hline
+  1000      &  1.0 &     \\
+  2000      &  1.0 &     1.0\\
+  4000      &  1.0 &     1.0\\
+  8000      &  1.0 &     1.0\\
+  16000      &  1.0 &     1.0\\
+  32000      &  1.0 &     1.0\\
+\end{tabular}
+\end{center}
+\end{table}
+
+In the table above, looking at the ratios, which are constantly equal to {\tt 1}, as we double the {\tt array size}, we can deduce that the {\tt Random Access} operation has the time complexity {\tt O(1)}. Making it fast and consistent regardless of the size of the array. This is because arrays allow us to access elements directly through the index. Given the index, we can simply extract the element at that position, independent of the size of the array.
+
+\section*{Search}
+
+Here, we investigate how long it takes to search for a given element in an array.
+
+\subsection*{The code for the test method}
+
+{\tt n} is the size of the array to be tested, and {\tt loop} is how many times we test the operation. {\tt array} is the array of the size n, with the elements being random integers between {\tt 0} and {\tt 2n} to be tested and {\tt keys} is the array of size loop of random integers between {\tt 0} and {\tt 2n} which will be searched for in the initial array. The following is the relevant code snippet of the clock and operation loop:
+
+\begin{minted}{c}
+    // clock start
+    for (int i = 0; i < loop; i++) {
+        int key = keys[i];
+        for (int j = 0; j < n; j++) {
+            if (key == array[j]) {
+                sum++;
+                break;
+            }
+        }
+    }   
+    // clock stop
+\end{minted}
+
+\subsection*{Time and Conclusion}
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Array size (n)} & \textbf{Operation time (ns/n)} & \textbf{ratio to previous time}\\
+\hline
+  100      &  100 &     \\
+  200     &  200 &     2.0\\
+  400      &  420 &     2.1\\
+  800      &  810 &     1.9\\
+  1600      &  2100 &  2.6\\
+  3200      &  3300 &   1.6\\
+\end{tabular}
+\end{center}
+\end{table}
+
+In the table above, looking at the ratios as we double the {\tt array size}, they are approximately equal to {\tt 2}. From this, we can conclude that the time complexity of the {\tt Search} operation is {\tt O(n)}. This is because, as the elements in the array increase, the search algorithm has to look through a directly proportional number of elements.
+
+\section*{Duplicates}
+
+Here, we investigate how long it takes to find duplicate elements in an array.
+
+\subsection*{The code for the test method}
+
+{\tt n} is the size of the array to be tested, and {\tt array} is the array of size n, with the elements being random integers between {\tt 0} and {\tt 2n}, to be tested. The following is the relevant code snippet of the clock and operation loop:
+
+\begin{minted}{c}
+    // clock start
+    for (int i = 0; i < n; i++) {
+        int key = array[i];
+        for (int j = i+1; j < n; j++) {
+            if (key == array[j]) {
+                sum++;
+                break;
+            }
+        }
+    }
+    //clock stop
+\end{minted}
+
+\subsection*{Time and Conclusion}
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Array size (n)} & \textbf{Operation time (ns/n)} & \textbf{ratio to previous time}\\
+\hline
+  100      &  6 &          \\
+  200      &  22 &      3.7\\
+  400      &  87 &      4.0\\
+  800      &  340 &     3.9\\
+  1600     & 1400 &     4.1\\
+  3200     &  5700 &    4.1\\
+\end{tabular}
+\end{center}
+\end{table}
+
+In the table above, looking at the ratios as we double the {\tt array size}, they are approximately equal to {\tt 4}. From this, we can conclude that the {\tt Duplicates} operation's time complexity is {\tt O(n²)}. This is because there are {\tt n} number of elements in the array, each of which is checked against each element in the array that comes after the element being checked, resulting in approximately n²/2 comparisons.
+
+\end{document}

@@ -1,0 +1,155 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{A Queue is an Array in C}
+}
+\author{Raghav Vijay}
+\date{18 February 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+The goal of this report is to investigate {\tt queues} in {\tt C}. We will implement queues using an {\tt array}. We will look at a very basic implementation of how a queue works, its advantages and disadvantages, and how we can improve on it and implement the improved version using {\tt wrap-around}.
+
+\section*{Queue and Methods}
+
+A queue is a data structure and is very similar to a stack in the way it stores data. Whenever you want to add an item to the queue, you add it to the very end, but when you want to remove an item from the queue, you remove the first item that was added. In a stack, when you remove an item, it is the latest item that gets removed. But, in a queue, the item that gets removed is the one that was added first. In simpler terms, the oldest item is the one that is removed. This is the key difference between a queue and a stack.
+
+\subsection*{Array Implementation}
+
+We can have two variables: {\tt first} and {\tt last}. {\tt first} is the index of the first (oldest) element in the queue, and {\tt last} is the index of the last element in the queue, which is right before the next empty space. We can also include the {\tt size} of the queue. Additionally, we can also include a variable {\tt count} to keep track of how many elements there are in the list:
+
+\begin{minted}{c}
+    typedef struct queue {
+        int *array;
+        int first;
+        int last;
+        int size;
+        int count;
+    } queue;
+\end{minted}
+
+\subsection*{Key Methods of a Queue}
+
+There are two key methods of a queue: {\tt enqueue} and {\tt dequeue}. 
+
+Enqueue takes an element as its argument, it increments {\tt last} by one and adds it to the end of the queue, using {\tt last}.
+
+Dequeue removes the oldest element from the queue, using {\tt first}, and returns the value which was removed from the position of the first pointer, following which it increments {\tt first}.
+
+\section*{A Basic Implementation}
+
+\subsection*{enqueue()}
+
+In a very basic implementation, we can simply take the element given to the function as the argument and add it to the end of the queue. Since {\tt last} is the index of the last element in the queue, we first increment {\tt last} by one position and then insert the given element in that position. However, this approach poses an issue. It is possible for us to run out of space in the array, so how can we overcome this?
+
+Let's implement the simplest and most intuitive approach. In order to make the queue dynamic, when we detect that we are running out of space by seeing if {\tt last == size - 1}, we can simply create a new array to which we can copy each of the individual values from the original array. Following this, we can reassign this new word as the array for the queue. In this simple manner, we can achieve a dynamic queue.
+
+\subsection*{dequeue()}
+
+To remove an element from the queue, since {\tt first} is the index of the element in the first position, which is the element to be removed, we can simply increment {\tt first} by one.
+
+\subsection*{The Drawbacks}
+
+In {\tt dequeue()}, every time we removing element, we are leaving an empty space behind. This unused space is extremely inefficient for memory, given that we are working on a large enough scale. Additionally, {\tt enqueue()} is not very efficient either since we repetitively copy arrays and make no use of the space that has been left behind by dequeue. This can lead to extreme inefficiency on a large scale.
+
+\subsection*{An Example of the Drawbacks}
+
+Consider the following question: If you implement this and ship it as your contribution in a larger system that in average, does a thousand add and remove operations a second, how large would your array be after an hour? How large would it be after a year?
+
+A thousand {\tt enqueue} and {\tt dequeue} operations are being performed, in total, each second. Since removing an element leaves a space behind and adding an element takes up one additional slot of space, the total amount of memory being used up in a given second is $1000$, which is the sum of the number of times we called the methods in total.
+
+A year has $60*60=3600$ seconds, meaning that the array after an hour will be $3600 * 1000=3600000$, or in other words, 3.6 million elements long. Applying the same concept to a year. It will be $31536000000$, or in other words, around 31.5 billion elements long, which is absurd for just a single year.
+
+As we can see, this implementation is quite inefficient.
+
+\section*{Wrap-around}
+
+Wrap-around is a technique that we can use here to improve the efficiency of a queue in an array. In the previous implementation, we had a lot of empty space, which is what made it inefficient. With the use of wrap-around, we can use up that empty space. If you want to visually represent the idea of this technique, we can begin by imagining an array as a strip. Now, what wrap-around does is connect both of the ends of that strip. But how do we implement this?
+
+Let's see if we have an array where we have removed a few elements, meaning there is empty space at the beginning of the array, and {\tt last} is at the end of the array. To add an element, instead of copying the entire array, we can move {\tt last} to the beginning of the array, where we have available space, and continue to increment it normally. In a similar manner, {\tt first} can also reach the end of the array, in which case we can simply move it again to the beginning of the array. 
+
+To think about this from a more mathematical perspective, neither {\tt first} nor {\tt last} ever exceeds the length of the array. Every time we try to increment them beyond the bounds of the array, we simply send them back to the beginning. To put this more logically, when we normally increment, it is usually in the form of {\tt index = index + 1}, but with wrap-around, it becomes {\tt $index = (index + 1) \% size$}. Think of the clock, every time it goes beyond 12, it resets to one. This is one way of understanding modulus. Every time {\tt first} or {\tt last} tries to go beyond the array, they are sent back to zero, which is at the beginning.
+
+\section*{Implementing Wrap-around}
+
+\subsection*{create\_queue()}
+
+Here, we initiate a queue based on the given {\tt size} as the argument to the function. The reason that this function is important to discuss is that we initiate {\tt first = 0} and {\tt last = -1}. These values indicate that the queue is empty, with {\tt 0}. However, this is not the only set of values that indicate an empty queue (more on this later). These values' key purpose is to differentiate this case from {\tt first = last = 0}, which is the case where there is already an element present in the first position of the array {\tt array[0]}. The code is as follows:
+
+\begin{minted}{c}
+    queue *create_queue(int size) {
+        queue *q = (queue*)malloc(sizeof(queue));
+        q->size = size;
+        q->array = (int*)malloc(q->size*sizeof(int));
+        q->first = 0;
+        q->last = -1;
+        q->count = 0;
+        return q;
+    }
+\end{minted}
+
+\subsection*{enqueue()}
+
+With {\tt enqueue}, we begin by incrementing {\tt last} by one. To do that, there are two possible cases: either the queue is empty, or it is not. If the queue is not empty, we increment {\tt last} using the modulus as per the wrap-around method. But if the queue is empty, and then we make {\tt last} equal to 0, but since last is equal to -1, we can use the same line of code for both of the cases. To determine an empty queue, we use {\tt empty()} which simply returns the (boolean) value of {\tt count == 0}. Then we simply assign the new element to the current position of {\tt last} and increment {\tt count}. 
+
+However, if the array is full, then we need to resize it. To do that, we begin by creating a new array of double size of the original one. Then, we use a for loop to iterate through the elements of the original array and copy them to the new one. Since we keep count of the number of elements in the queue, we can use that variable for the for loop. In the new array, we begin copying the values from index zero all the way to {\tt count - 1}. We use the modulus to iterate through the original array. After that, we adjust all the other variables of the queue accordingly. After resizing, we can {\tt enqueue} as usual.
+
+\begin{minted}{c}
+    void resize(queue *q) { // for enqueue
+        int *new_array = (int*)malloc(2*q->size*sizeof(int));
+        for (int i = 0; i < q->count; i++) {
+            new_array[i] = q->array[(q->first + i) % q->size];
+        }
+        free(q->array);
+        q->array = new_array;
+        q->first = 0;
+        q->last = q->count - 1;
+        q->size *= 2;
+    }
+    
+    void enqueue(queue* q, int v) {
+        if (full(q)) {
+            resize(q);
+        }
+        q->last = (q->last + 1) % q->size;
+        q->array[q->last] = v;
+        q->count++;
+    }
+\end{minted}
+
+\subsection*{dequeue()}
+
+The implementation of wrap-around {\tt dequeue} is similar to {\tt enqueue}. Firstly, we check if the queue is empty, we {\tt return 0} if it is to indicate that it is empty. Then we store the value ({\tt res}) at {\tt first} to return it later. Then we increment it using modulus exactly how we did with {\tt last}. Then we decrement the count by one. Now, after we have made all these necessary adjustments to the queue, we can check if it is empty. If it turns out to be empty, then we change the values of {\tt first} and {\tt last} back to the values that we initiated, which are 0 and -1, respectively. This is done to ensure cohesiveness in our code. This also helps us completely avoid the case where {\tt first = last = 0}. Finally, we return {\tt res}.
+
+\begin{minted}{c}
+    int dequeue(queue *q) {
+        if (empty(q)) {
+            return 0;
+        }
+        int res = q->array[q->first];
+        q->first = (q->first + 1) % q->size;
+        q->count = q->count - 1;
+        if (empty(q)) {
+            q->first = 0;
+            q->last = -1;
+        }
+        return res;
+    }
+\end{minted}
+
+\end{document}

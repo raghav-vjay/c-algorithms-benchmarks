@@ -1,0 +1,260 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Trees in C}
+}
+\author{Raghav Vijay}
+\date{25 February 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+In this report, we will look at the data structure {\tt tree} in {\tt C}. We will look at what a tree is, what makes it special, the methods it has and how we can implement them. We will look at {\tt depth-first traversal} in particular and how it can be implemented.
+
+\section*{What is a tree?}
+
+A {\tt tree} is a data structure very similar to {\tt linked lists}. The key difference between the two is that linked lists have a pointer to the next cell, but a tree has two pointers to two separate nodes. The {\tt tree} data structure itself has a pointer to a node called its {\tt root}. This node has two pointers to two other nodes; each of these nodes may have two pointers to other nodes, and so on. The two pointers are referred to as {\tt node->left} and {\tt node->right}. As a tree grows downward from its {\tt root}, the sub-trees are referred to as {\tt branches} of the tree. A given branch is terminated by a {\tt leaf}, which is a node that doesn't point to any other nodes. The definitions for a node and a tree look as follows:
+
+\begin{minted}{c}
+    typedef struct node {
+        int value;
+        struct node *right;
+        struct node *left;
+    } node;
+    
+    typedef struct tree {
+        node *root;
+    } tree;
+\end{minted}
+
+It is important to note that a tree grows from its roots exponentially, unlike a linked list that grows linearly, since each node has two branches. In a perfect tree, where each node has two branches and all branches are of even length, which is called the tree's {\tt depth}, with each level we double the number of nodes.
+
+\begin{tikzpicture}[every node/.style={circle, draw, minimum size=8mm, inner sep=1pt}]
+
+% Root
+\node (n5) at (0,0) {4};
+
+% Left branch
+\node (n3) at (-3,-2) {2};
+\node (n2) at (-4,-4) {1};
+\node (n4) at (-2,-4) {3};
+
+% Right branch
+\node (n7) at (3,-2) {6};
+\node (n6) at (2,-4) {5};
+\node (n8) at (4,-4) {7};
+
+% Draw pointers (edges)
+\draw (n5) -- (n3);
+\draw (n5) -- (n7);
+\draw (n3) -- (n2);
+\draw (n3) -- (n4);
+\draw (n7) -- (n6);
+\draw (n7) -- (n8);
+
+\end{tikzpicture}
+
+\subsection*{Ordering of a Tree}
+
+In a tree, ordering refers to the way values are placed in the tree. For any given node, the value to its left {\tt node->left->value} will always be less than the value of the node itself {\tt node->value}, and the value to its right {\tt node->right->value} will always be greater than the value of the node itself. This statement is true for any given node in the tree, including the root {\tt tree->root}. In a manner speaking, this is the way a tree is ordered. A simple consequence of this ordering is that the left-most value in the tree will be the smallest, and the right-most will be the greatest. This allows us to effectively implement methods like add and delete.
+
+\section*{Implementation of Methods}
+
+\subsection*{construct\_tree() and construct\_node()}
+
+For a {\tt tree}, we simply initialise its root {\tt tree->root} as {\tt NULL} and return a pointer to the tree.
+
+For a given {\tt node}, we take the {\tt value} as the argument to the constructor. We set {\tt node->value} to the given value and initialise its left branch {\tt node->left} and right branch {\tt node->right} both as {\tt NULL}. We then return a pointer to the node.
+
+\subsection*{free\_node() and free\_tree()}
+
+Freeing a node or a tree is not as simple as freeing the data structure itself because each node has other nodes to which it is connected. We must ensure that we free the leaves of the tree, going back up the tree to the node step-by-step. This can be done through recursion. The code for it is as follows:
+
+\begin{minted}{c}
+    void free_node(node *nd) {
+        if (nd != NULL) {
+            free_node(nd->left);
+            free_node(nd->right);
+            free(nd);
+        }
+    }
+\end{minted}
+
+Additionally, if we can figure out how to free a given node, we can very easily free a tree since the root itself is also just a node.
+
+\begin{minted}{c}
+    void free_tree(tree *tr) {
+        free_node(tr->root);
+        free(tr);
+    }
+\end{minted}
+
+Let’s look at how {\tt free\_node()} works. It first checks if the node is {\tt NULL}. This condition allows the function to detect when it has reached the end of a branch, meaning there is no node at that position. When a {\tt NULL} pointer is encountered, the function immediately returns to the previous call without doing anything.
+
+The function begins with a given node and, because of recursion, calls itself on the node pointed to by its left pointer. This causes the function to repeatedly move down the left branch of the tree. Eventually, it reaches the end of that branch, where the left pointer is {\tt NULL}. At this point, the function returns to the previous node, and the next recursive call is made on the node pointed to by the right pointer. This process continues, always moving as far left as possible before moving right.
+
+Because of this recursive repetition, the function eventually reaches a node whose left pointer and right pointer are both {\tt NULL}. This is a leaf node. Since both recursive calls immediately return, the function then executes the final statement, which frees that node. This ensures that a node is only freed after the nodes connected below it have already been handled.
+
+After freeing that node, the function returns to the previous call and continues the same process. Once both the left and right pointers of a node have been fully processed, that node itself effectively becomes a leaf and is freed. This process continues step by step, moving back up the tree and freeing each node only after everything below it has been freed.
+
+In summary, this algorithm uses recursion to move down the left branch of the given node until the end, then moves to the right branch and repeats the same process. It frees nodes only after both their left and right sides have been completely processed. This ensures that the entire tree is safely freed from memory, starting from the leaves and ending with the root.
+
+\subsection*{add()}
+
+Adding a value to the tree is where the importance of ordering comes into play. The ordering is what determines where exactly we add the value in the tree. We begin by first creating a node in which the value will be stored. This node is what we will add to the tree. In a simple case where the tree is empty, {\tt tree->root} is {\tt NULL}, we can just set our node to be the root of the tree. But what do we do in a more complex case?
+
+As per the ordering, the value to the left of a node will be smaller and to the right will be greater. So, all we need to do is traverse the tree using these conditions. If we are at a node that is greater than our value, then we move to the left, but if it is less than our value, then we move to the right. We keep incrementing in this manner till we get to a {\tt NULL} pointer, which is where we add our node.
+
+We create a pointer to a node {\tt cur} which we initialise to be the root. It is this pointer that we increment and use to move through the tree. If the value of the node that we are at in the given iteration is greater than our value, we check the left pointer {\tt cur->left}. If it is {\tt NULL}, that is where we add our node; otherwise, we increment {\tt cur} to that branch. If the value of the node is less than our value, then we do the same thing, but with the right pointer {\tt cur->right}. In the case where the value of the node is equal to our value, we simply return without inserting the value. This is because of the ordering that we have to maintain so that duplicates in the tree cannot exist.
+
+\begin{minted}{c}
+    void add(tree *tr, int value) {
+        node *nd = construct_node(value);
+        if (tr->root == NULL) {
+            tr->root = nd;
+            return;
+        }
+        node *cur = tr->root;
+        while (true) {
+            if (value == cur->value) {
+                free_node(nd);
+                return;
+            }
+            if (value < cur->value) {
+                if (cur->left == NULL) {
+                    cur->left = nd;
+                    return;
+                } else {
+                    cur = cur->left;
+                }
+            } else { // (value > cur->value)
+                if (cur->right == NULL) {
+                    cur->right = nd;
+                    return;
+                } else {
+                    cur = cur->right;
+                }
+            }
+        }
+    }
+\end{minted}
+
+\subsection*{lookup()}
+
+{\tt lookup()} takes a value as an argument and returns {\tt true} or {\tt false} depending on whether the value is present in the tree or not. The way we implement this is very similar to {\tt add()}. We use the same concept of traversing a tree. We create a pointer to a node {\tt cur} that we initialise at the {\tt tree->root}. Then, we use a while loop to increment {\tt cur} and traverse through the tree. If the value of the node is equal to our value, then we simply return {\tt true}. If the value of the node is greater than our value, then we increment {\tt cur} to {\tt cur->left}, but if it is less than our value, then we increment to {\tt cur->right}. Either we eventually reach the value that we are looking for, or if the value is not present, then eventually {\tt cur} becomes {\tt NULL}, which breaks the while loop upon which we return {\tt false}.
+
+\begin{minted}{c}
+    bool lookup(tree *tr, int value) {
+        node *cur = tr->root;
+        while (cur != NULL) {
+            if (cur->value == value) {
+                return true;
+            }
+            if (value < cur->value) {
+                cur = cur->left;
+            } else {
+                cur = cur->right;
+            }
+        }
+        return false;
+    }
+\end{minted}
+
+\section*{Depth-first Traversal}
+
+Depth-first traversal is a way of moving through the tree that prioritises moving down a branch entirely before moving on to the next. To think of it in a simple manner, it is a way of traversing the tree that maintains its ordering. For example, in the way we order a tree here, the smallest value in the tree will be the left-most value, and the greatest will be the right-most value. If we were to print all the values in the tree using depth-first traversal, the first value to be printed will be the smallest, and the last will be the largest. In fact, all the values will be printed in order.
+
+\subsection*{Implicit Stack Implementation}
+
+Here, to implement {\tt print\_tree()}, we use a very similar idea to {\tt free\_node}. We make use of recursion. The code is as follows:
+
+\begin{minted}{c}
+    static void print(node *nd) {
+        if (nd != NULL) {
+            print(nd->left);
+            printf("%d ", nd->value);
+            print(nd->right);
+        }
+    }
+    
+    void print_tree(tree *tr) {
+        if (tr->root != NULL)
+            print(tr->root);
+    }
+\end{minted}
+
+We take a node {\tt nd} as the argument and print all the values of the branches, including the node itself, using depth-first traversal. We first check if the node is {\tt NULL}, which is what we use to identify if we have reached the end of a branch. Then the first statement is executed, and through recursion, we reach the very left end of the tree. In the next call, the node passed in as the argument is {\tt NULL}, hence it goes back to the previous call and continues to execute the second statement, which is the printing of the value. Then, if that node has a branch to its right, it goes down that branch and proceeds down to the left end. It repeats this process, printing values as it goes. 
+
+In summary, it proceeds down the left end first and prints that value since it is the smallest. Then it checks if there is a right branch, and then it proceeds down one step to the right and then to the left again to make sure that the smaller values are printed first. When we reach a {\tt NULL}, that is what makes the function go back to the previous recursive call. Prioritising traversing the left branches and then the right ensures that the order of the tree is reflected in the output.
+
+\subsection*{Explicit Stack Implementation}
+
+{\tt print\_s()} prints all the values of a tree in order, through depth-first traversal, without using recursion, by using a stack. 
+
+\begin{minted}{c}
+    void print_s(tree *tr) {
+        stack *stk = create_stack();
+        node *cur = tr->root;
+        while (cur->left != NULL) {
+            push(stk, cur);
+            cur = cur->left;
+        }
+        while(cur != NULL) {
+            printf("%d ", cur->value);
+            if( cur->right != NULL) {
+                cur = cur->right;
+                while (cur->left != NULL) {
+                    push(stk, cur);
+                    cur = cur->left;
+                }
+            } else {
+                cur = pop(stk); // returns NULL if stack is empty
+            }
+        }
+    }
+\end{minted}
+
+We begin by creating an empty stack and a pointer {\tt cur} that points to the root of the tree {\tt tree->root}. The first while loop moves {\tt cur} down the left-most side of the tree, pushing each node onto the stack as it increments {\tt cur}. This ensures we "remember" the nodes to return to later. The loop stops when {\tt cur} reaches a node whose left pointer is {\tt NULL}, which is the leftmost node of the tree.
+
+The second while loop does the actual printing. While {\tt cur} is not {\tt NULL}, the value of the current node is printed. If there is a right branch, the function moves {\tt cur} to that right node and again moves down its left-most node, pushing nodes onto the stack as it goes. If there is no right branch, the function pops a node from the stack, which makes it go back up by one node, and continues from there. Since we are using a stack, the first node to be popped is the one right above the current one, and the second one is the one above it and so on. If the stack is empty, {\tt pop()} returns {\tt NULL} and the loop ends.
+
+In summary, this algorithm works like the previous one but uses a stack to keep track of nodes. It goes as far left as possible first and prints the node. Then it checks if there is a right branch, and then it proceeds down one step to the right and then to the left again to make sure that the smaller values are printed first and then returns to the nodes stored in the stack, which are just the nodes above the current one. By always prioritising left nodes first, then the current node, and finally right nodes, it prints all values in a sorted order.
+
+\subsection*{Example}
+
+Both of the implementations produce the exact same output for a given input. In this example, the tree being constructed is the same as the one illustrated above in the report. The following is an example of the algorithm at work:
+
+\begin{minted}{c}
+    int main() {
+        tree *tr = construct_tree();
+        add(tr, 4);
+        add(tr, 2);
+        add(tr, 6);
+        add(tr, 1);
+        add(tr, 3);
+        add(tr, 5);
+        add(tr, 7);
+        print_s(tr); // or print_tree()   
+        free_tree(tr);
+    }
+\end{minted}
+
+This outputs:
+
+{\tt 1 2 3 4 5 6 7}
+
+\end{document}

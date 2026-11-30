@@ -1,0 +1,277 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Linked Lists in C}
+}
+\author{Raghav Vijay}
+\date{11 February 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+The goal of this report is to investigate {\tt Linked Lists} in {\tt C}. We look at how they can be useful in comparison to {\tt arrays} and will particularly look at the {\tt append function}, where we add one linked list to the end of another and investigate its time complexity by varying the size of the list. Additionally, we will look at other methods we can implement with the linked lists.
+
+\section*{Link Lists and Methods}
+
+The description and methods described are the ones implemented as a part of the assignment. A linked list or cell can have more properties, which can drastically affect the implementation of the methods, too. But here, we will only discuss the ones used as part of the assignment
+
+\subsection*{What is a Linked List?}
+
+The {\tt linked list} itself is a datatype with just a pointer to a {\tt cell}.
+
+\begin{minted}{c}
+    typedef struct linked {
+        cell *first;
+    } linked;
+\end{minted}
+
+This is the pointer we use to get to the list. But what is a cell? It is a {\tt struct} datatype with two properties: a {\tt value} and a {\tt tail}. 
+
+\begin{minted}{c}
+    typedef struct cell {
+        int value;
+        struct cell *tail;
+    } cell;
+\end{minted}
+
+The {\tt value} is simply the data stored in the cell, almost like an element in an array. But the {\tt tail} is a pointer to another {\tt cell}, which contains another value and a pointer to the next cell; this way, it creates somewhat of a chain structure. You could say that the {\tt tail} links the list together, forming a {\tt LINKED LIST}! The idea is simple: each cell contains an element in the list and a reference to another cell. This is what links the list.
+
+This does mean that we cannot access elements by index, like in an array; we have to traverse the list.
+
+\subsection*{add()}
+
+{\tt add()} takes an {\tt item} as an argument and adds to the beginning of a given linked list {\tt lnk}, which is also given as an argument. But how exactly do we do this?
+
+The given item needs to be stored in a cell to be a part of the list. So, we begin by creating a cell whose value is assigned to be the item. Now, since it will be the first cell in the list, its tail is pointed to the current first item of the list {\tt lnk->first}. And then you just change the pointer in {\tt lnk} to a pointer to the new cell. And the item is added to the beginning.
+
+\begin{minted}{c}
+    void linked_add(linked *lnk, int item) {
+        cell *new = (cell*)malloc(sizeof(cell));
+        new->value = item;
+        new->tail = lnk->first;
+        lnk->first = new;
+    }
+\end{minted}
+
+\subsection*{length()}
+
+{\tt length()} takes a linked list {\tt lnk} as an argument and returns its length. To do this, we need to get to the end of the list, one cell at a time. We run a counter {\tt length} alongside this and increment it with each step.
+
+We begin by creating a cell {\tt nxt}, which we use to traverse the list, so we don't lose the original pointer to the first element. We can use a {\tt while loop}, inside which we can just change nxt to be its current tail, thereby moving it forward in the list. We can run the counter alongside this. But how do we detect the end? The tail of the last element is {\tt NULL}, so nxt is on the last element, and we change it to be the element's tail, which will be {\tt NULL}. We can use this as the condition to break the loop (this is the method we will often use to traverse through the list while implementing other methods) and then return the {\tt length}.
+
+\begin{minted}{c}
+    int linked_length(linked *lnk) {
+        cell *nxt = lnk->first;
+        int length = 0;
+        while (nxt != NULL) {
+            length++;
+            nxt = nxt->tail;
+        }
+        return length;
+    }
+\end{minted}
+
+\subsection*{find()}
+
+{\tt find()} takes an {\tt item} as an argument and checks whether it is in the given list {\tt lnk}. It returns {\tt true} if found and {\tt false} if not. We create {\tt nxt} to traverse through the list and run a while loop using the same idea as before. If {\tt nxt->value} equals the {\tt item} at any given iteration of the loop, we return {\tt true}; otherwise, we reach the end of the list, meaning the item is not in the list. The loop breaks and we return {\tt false}
+
+\begin{minted}{c}
+    bool linked_find(linked *lnk, int item) {
+        cell *nxt = lnk->first;
+        while (nxt != NULL) {
+            if (nxt->value == item) {
+                return true;
+            }
+            nxt = nxt->tail;
+        }
+        return false;
+    }
+\end{minted}
+
+\subsection*{remove()}
+
+{\tt remove()} takes an {\tt item} as an argument and removes it from the given list {\tt lnk}. There are two possible cases here: either the item is in the first position, or it is somewhere else in the list (if the list itself is empty, then the loop does not run and the function just returns). In the first case, we just point the {\tt lnk->first} pointer to the cell that the tail of our target item points to, which is the second element in the list, which will now be the first. As for the second case, we take the tail of the element before our target and point it to the cell after our target, removing the element from the list. This works because there is no pointer to the target element, hence, no way to access it. It is removed from the list. But how do we implement this?
+
+For the second case, you might have noticed that we can't reach the element before since a cell only has a pointer to the next element, not the one before it. So, only having {\tt nxt} is not enough. We also create a cell {\tt prv} that points to the cell before {\tt nxt}. We initiate {\tt nxt} to point to the first cell and {\tt prv} to be {\tt NULL}. In our while loop (same condition as usual), we increment {\tt nxt} as usual, but before we do that, we point {\tt prv} to the element {\tt nxt} is pointing to. This way it follows right behind {\tt nxt}. 
+
+To detect the first case, if {\tt nxt} is the target and is also the first element, then {\tt prv} must still be {\tt NULL}. That is what becomes our condition. But if {\tt prv} does not equal null, then we know it is automatically the second case. Then we adjust the pointers as discussed, free {\tt nxt}, which is the target item and then return from the function.
+
+\begin{minted}{c}
+    void linked_append(linked *a, linked *b) {
+        cell *nxt = a->first;
+        cell *prv = NULL;
+        while(nxt != NULL) {
+            prv = nxt;
+            nxt = nxt->tail;
+        }
+        if (prv != NULL) {
+            prv->tail = b->first; 
+        } else {
+            a->first = b->first;
+        }
+        b->first = NULL;
+    }
+\end{minted}
+
+\subsection*{append()}
+
+{\tt append()} takes 2 lists {\\t a} and {\tt b} as arguments and joins list b to the end of list a (and then makes list b empty). We begin by initiating {\tt nxt} and {\tt prv} for list a, as done before. Then we run a while loop, with the same condition as usual and step {\tt nxt} and {\tt prv} as we did before to get to the last element. When the loop breaks, {\tt nxt} is {\tt NULL}, because the tail of the last element is a null pointer, and {\tt prv} points to the last element in the list. Then, we simply point {\tt prv->tail} to the first cell in the list b, thereby appending the list. 
+
+However, there is a case where the loop does not run at all and {\tt prv} is still {\tt NULL}. This means that list {\tt a} is empty. In this case, we just point {\tt a->first} to the first cell in list b, thereby appending list. 
+
+After we are done with both the cases, we make {\tt b->first} a {\tt NULL} pointer as we have taken all the elements in list b and put them at the end of list a.
+
+\begin{minted}{c}
+    void linked_append(linked *a, linked *b) {
+        cell *nxt = a->first;
+        cell *prv = NULL;
+        while(nxt != NULL) {
+            prv = nxt;
+            nxt = nxt->tail;
+        }
+        if (prv != NULL) {
+            prv->tail = b->first; 
+        } else {
+            a->first = b->first;
+        }
+        b->first = NULL;
+    }
+\end{minted}
+
+\section*{Benchmark and Main}
+
+Here, our aim is to see how long does take to append two lists. We will look at the {\tt benchmark()} method, where we time the {\tt append} method, and look at {\tt main}, where we work with different list sizes and use the benchmark.
+
+\subsection*{benchmark()}
+
+{\tt benchmark()} takes the sizes for lists {\tt a} and {\tt b} as arguments, generates 2 arrays as per the given sizes using a method that uses a for loop to create a list of the given size, where each element is just the position in the list. Then it runs a few loops, where it creates more arrays, appends them and frees them to warm up the cache. Then, we start the clock, append a and b, stop the clock, and return the time in nanoseconds. The code is as follows:
+
+\begin{minted}{c}
+    long benchmark(int size_a, int size_b) {
+        linked *a = linked_init(size_a);
+        linked *b = linked_init(size_b);
+        // warmup cache
+        for (int i = 0; i <= 5; i++) {
+            // generate arrays x and y
+            linked_append(x, y);
+            // free x and y
+        }
+        // start clock
+        linked_append(a, b);
+        // stop clock
+        linked_free(a);
+        linked_free(b);
+        //return the time in nanoseconds
+    }
+\end{minted}
+
+\subsection*{main()}
+
+In {\tt main()}, we have an array of sizes we want to test. We either vary the size of list {\tt a} or {\tt b}, and keep the other one constant. For each size, we run a loop where we call {\tt benchmark()} for that size and print the minimum time it took to append for the given size. We take the minimum as it is the most consistent and clear result, and helps us avoid background noise from any process or operations happening.
+
+\section*{The Results}
+
+\subsection*{Varying the size of list A}
+
+When we vary the size of list {\tt a}, which is the list we are appending to, and have list {\tt b}, which is the list whose elements we append to {\tt a}, be the constant size {\tt 10000}, we get the following results:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Size of {\tt a} (\( n_a \))} & \textbf{Runtime (ns)} & \textbf{Runtime/Size}\\
+\hline
+  10000      &  14000 &     1.4 \\
+  20000      &  26000 &     1.3 \\
+  40000      &  50000 &     1.3 \\
+  80000      &  97000 &     1.2 \\
+  160000      & 203000 &     1.3 \\
+  320000      & 402000 &     1.3 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=12cm,
+    height=8cm,
+    xlabel={Size (n)},
+    ylabel={Runtime (ns)},
+    xmode=log,
+    ymode=log,
+    log basis x={10},
+    log basis y={10},
+    grid=major,
+    mark size=3pt,
+]
+\addplot[
+    mark=*,
+]
+coordinates {
+    (10000,14000)
+    (20000,26000)
+    (40000,50000)
+    (80000,97000)
+    (160000,203000)
+    (320000,402000)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Log-Log Plot of Runtime vs Input Size}
+\end{figure}
+
+As we can see in the results, the runtime is directly proportional to the size of the list {\tt a}, the list we are appending to. The value {\tt Runtime/Size} remains almost constant, and the graph is linear. As we double the size of {\tt a}, the runtime also doubles. This is because the method {\tt append()} needs to traverse through all the elements in the list {\tt a} to get to the end. Only then does it actually do the appending, which takes a fixed amount of time regardless of the size of {\tt a} or {\tt b}. Therefore, we can conclude that the time complexity of {\tt append} is {\tt O(\( n_a \)) + O(1)}.
+
+\subsection*{Varying the size of list B}
+
+Here, we have the size of the list {\tt a}, which we append to, be a constant {\tt 10000} and vary the size of list {\tt b}, whose elements we append to {\tt a}. The results are as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Size of {\tt b} (\( n_b \))} & \textbf{Runtime (ns)} \\
+\hline
+  10000      &  13000 \\
+  20000      &  14000 \\
+  40000      &  13000 \\
+  80000      &  14000 \\
+  160000      & 14000 \\
+  320000      & 14000 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+Looking at the results, the runtime remains almost perfectly constant, unaffected by the size of list {\tt b}. This is because the size of {\tt b} has nothing to do with the time taken, since we only spend a fixed amount of time adjusting the points. This also supports our previous claim that the time complexity of {\tt append()} is {\tt O(\( n_a \)) + O(1)}.
+
+\section*{Linked Lists vs Arrays}
+
+\subsection*{Appending}
+
+Appending a linked list scales linearly with the size of the list {\tt a}. But how would it look with arrays?
+
+We would first have to create a new array with the size of \( n_a \) + \( n_b \). Then we would have to copy each individual element from array {\tt a} to the new array, all the way to the end of {\tt a}, and then do the same for b and also make each element equal {\tt NULL}. Then we would reassign {\tt a} to be the new array. This would have a time complexity that would scale linearly with both the size of {\tt a} and {\tt b} since we copy each individual element from both arrays, giving us a time complexity of {\tt O(\( n_a \)) + O(\( n_b \))}.
+
+From this, we can conclude that appending to linked lists is far more efficient than arrays, since with linked lists, the time only scales linearly with the size of {\tt a}, but with arrays it scales linearly with both the size of {\tt a} and {\tt b}.
+
+\subsection*{Implementing a Stack}
+
+For pushing an element onto a stack implemented using linked lists, we can simply use the {\tt add()} method, discussed previously. This will push the element to the beginning of the linked list. This would also mean that the beginning of the linked list is the top of the stack. Similarly, to implement pop, we can simply use a similar implementation to the {\tt remove()} method in the case where the element is the first in the list. Additionally, we can return the value as well. Both {\tt push} and {\tt pop} would be constant-time operations with time complexity of {\tt O(1)}, making the implementation using linked lists very efficient.
+
+Also, unlike an array, where we had to copy the entire array to a new one (an operation that scales linearly with the number of elements being copied) to be able to resize it to implement a dynamic stack, with a linked list, there is no limit to the size, so the stack is automatically dynamic without us having to do anything extra; this also saves time. Hence, we can conclude that implementing a stack using a linked list is much more efficient and easier than using an array.
+
+\end{document}

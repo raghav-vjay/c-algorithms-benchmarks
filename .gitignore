@@ -1,0 +1,8 @@
+*.o
+*.out
+a.out
+*.aux
+*.log
+*.toc
+_minted*/
+.DS_Store

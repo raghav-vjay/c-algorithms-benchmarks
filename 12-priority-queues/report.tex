@@ -1,0 +1,533 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{A Priority Queue in C}
+}
+\author{Raghav Vijay}
+\date{8 March 2029}
+
+\maketitle
+
+\section*{Introduction}
+
+In this report, we will look at {\tt priority queues} (also known as {\tt heaps}), where elements with higher priority are accessed first rather than in the order they were added. We focus on integer priorities, with smaller numbers having higher priority. We start with simple {\tt linked list} implementations, then move to a {\tt tree} and then to an {\tt array} implementation. Through benchmarking, we analyse the efficiency and trade-offs of each implementation in terms of time and memory usage.
+
+\section*{Benchmarks}
+
+For all implementations in this report, we measure time using a method {\tt benchmark()}. We record the time taken for operations such as enqueueing or dequeueing elements in the priority queue.
+
+\begin{minted}{c}
+    long benchmark( // arguments ) {
+        //initialise data structures
+        // start timer
+        for (int i = 0; i < loop; i++) {
+            // perform operation(s)
+        }
+        // stop timer
+        // free variables
+        // return elapsed time
+    }
+\end{minted}
+
+In the {\tt main()} function, we call the benchmark multiple times for each implementation and operation, and we report the minimum time to reduce noise and ensure consistency. Later sections will include more specific benchmarks for each implementation.
+
+\section*{List Implementation with O(1) Enqueue}
+
+A simple way to implement a priority queue is by using a linked list. In this version, we make adding elements extremely fast, with an {\tt O(1)} enqueue operation. But removing the element with the highest priority (the smallest integer) takes {\tt O(n)} time because we need to search through the list to find it.
+
+The data structures are defined normally as follows:
+
+\begin{minted}{c}
+typedef struct cell {
+    int value;
+    struct cell *tail;
+} cell;
+
+typedef struct linked {
+    cell *first;
+} linked;
+\end{minted}
+
+Enqueueing a new element is straightforward. We create a new cell, assign it the value, and insert it at the beginning of the list:
+
+\begin{minted}{c}
+void enqueue(linked *lnk, int item) {
+    cell *new = (cell*)malloc(sizeof(cell));
+    new->value = item;
+    new->tail = lnk->first;
+    lnk->first = new;
+}
+\end{minted}
+
+Since we always add at the head, this operation is {\tt O(1)}.  
+
+Removing the element with the highest priority (smallest value) requires scanning the entire list to find the minimum. The code is as follows:
+
+\begin{minted}{c}
+int dequeue(linked *lnk) {
+    cell *nxt = lnk->first;
+    cell *prv = NULL;
+    cell *min_nxt = lnk->first;
+    cell *min_prv = NULL;
+    while (nxt != NULL) {
+        if (nxt->value < min_nxt->value) {
+            min_nxt = nxt;
+            min_prv = prv;
+        }
+        prv = nxt;
+        nxt = nxt->tail;
+    }
+    if (min_prv == NULL) {
+        lnk->first = min_nxt->tail;
+    } else {
+        min_prv->tail = min_nxt->tail;
+    }
+    int val = min_nxt->value;
+    free(min_nxt);
+    return val;
+}
+\end{minted}
+
+The {\tt dequeue()} function removes and returns the smallest value from the list. We must traverse every node to find this minimum. We use {\tt nxt} and {\tt prv} to iterate through the list, while {\tt min\_nxt} and {\tt min\_prv} track the node with the smallest value and its predecessor. For each node, if its value is smaller than {\tt min\_nxt->value}, we update {\tt min\_nxt} and {\tt min\_prv}. After the traversal, if {\tt min\_prv} is {\tt NULL}, the minimum node is at first position, so {\tt lnk->first} is updated to {\tt min\_nxt->tail}. Otherwise, {\tt min\_prv->tail} is updated to {\tt min\_nxt->tail}. Finally, we redirect the pointers, the value is stored, the node is freed, and the value is returned. Since we traverse the list, {\tt dequeue()} has a time complexity of {\tt O(n)}. 
+
+The benchmark results are as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{List Size (n)} & \textbf{Enqueue Time (ns)} & \textbf{Dequeue Time (ns)} \\
+\hline
+1000   & 12    & 700   \\
+2000   & 12    & 2400  \\
+4000   & 12    & 4900  \\
+8000   & 12    & 10400 \\
+16000  & 13    & 21900 \\
+32000  & 13    & 44400 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+From the benchmark results, we can clearly see the difference in time complexity between the two operations. The {\tt enqueue} operation remains almost constant across all list sizes, which confirms that it has a time complexity of {\tt O(1)}. In contrast, the {\tt dequeue} operation grows significantly as the list size increases. This is because we must traverse the entire list to find the element with the smallest value, resulting in a time complexity of {\tt O(n)}. Therefore, while this linked list implementation is very efficient for adding elements, it becomes increasingly costly when removing elements, especially as the list grows larger.
+
+\section*{Linked List Implementation with O(1) Dequeue}
+
+For this implementation, we modify the linked list so that {\tt dequeue} always removes the first element. This ensures that the smallest value is always at the head of the list, making removal very fast. Sorting is instead handled during {\tt enqueue}.
+
+\begin{minted}{c}
+void enqueue(linked *lnk, int item) {
+    cell *new = (cell*)malloc(sizeof(cell));
+    new->value = item;
+    if (lnk->first == NULL || item < lnk->first->value) {
+        new->tail = lnk->first;
+        lnk->first = new;
+        return;
+    }
+    cell *nxt = lnk->first;
+    cell *prv = NULL;
+    while (nxt != NULL) {
+        if (item < nxt->value) {
+            break;
+        }
+        prv = nxt;
+        nxt = nxt->tail;
+    }
+    new->tail = nxt;
+    prv->tail = new;
+}
+
+int dequeue(linked *lnk) {
+    cell *res = lnk->first;
+    lnk->first = lnk->first->tail;
+    int val = res->value;
+    free(res);
+    return val;
+}
+\end{minted}
+
+In this implementation, {\tt dequeue} simply removes the first element of the list. The pointer {\tt first} is updated to the next element, the value of the removed node is returned, and its memory is freed. Since no traversal is required, {\tt dequeue} is always {\tt O(1)}.
+
+The {\tt enqueue} operation ensures the list remains sorted at all times. A new node is created and, if it is smaller than the current {\tt first} or if the list is empty, it is inserted directly at the front. Otherwise, we traverse the list using {\tt nxt} and {\tt prv} to find the correct position where the new value is smaller than {\tt nxt->value}. The new node is then inserted between {\tt prv} and {\tt nxt}, preserving the sorted order. This ensures that {\tt dequeue} can always remove the smallest element efficiently.
+
+The benchmark results are as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{List Size} & \textbf{Enqueue Time (ns)} & \textbf{Dequeue Time (ns)} \\
+\hline
+1000   & 1700 & 10 \\
+2000   & 3000 & 10 \\
+4000   & 5000 & 9  \\
+8000   & 10000 & 9  \\
+16000  & 20000 & 10 \\
+32000  & 38300 & 10 \\
+\end{tabular}
+\end{center}
+\end{table}
+
+Looking at the results, it is clear that {\tt enqueue} now has a time complexity of approximately {\tt O(n)}, since the enqueueing requires traversing the list to find the correct position. On the other hand, {\tt dequeue} takes the same amount of time regardless of the list size, resulting in a time complexity of {\tt O(1)}. This implementation effectively shifts the work from {\tt dequeue} to {\tt enqueue}, making removals very fast while insertions become slightly more expensive as the list grows.
+
+\subsection*{Which one is better?}
+
+Choosing between the two implementations depends on what we want to use it for. If we expect more {\tt enqueue} operations than {\tt dequeue}, the first version with {\tt O(1)} {\tt enqueue} may be preferable because enqueueing is extremely fast, while dequeueing is slower. But, if {\tt dequeue} operations are more frequent, the second version with {\tt O(1)} {\tt dequeue} is better, as dequeueing is immediate, though enqueueing takes longer. In general, the best choice depends on the balance between insertion and removal operations in the application that you want to implement.
+
+\section*{Tree Implementation}
+
+Here, the priority queue is implemented using a binary tree. The tree consists of {\tt node}, each containing a {\tt value}, a {\tt size} representing the total number of nodes in its subtree, and pointers to {\tt left} and {\tt right} children. The {\tt tree} itself only stores a pointer to the {\tt root} node.
+
+\begin{minted}{c}
+typedef struct node {
+    int value;
+    int size;
+    struct node *right;
+    struct node *left;
+} node;
+
+typedef struct tree {
+    node *root;
+} tree;
+\end{minted}
+
+Each new {\tt node} is created with {\tt construct\_node}, which sets its {\tt value}, initialises {\tt size} to 1, and sets both branches to {\tt NULL}. 
+
+\begin{minted}{c}
+    node *construct_node(int val) {
+        node *nd = (node*)malloc(sizeof(node));
+        nd->value = val;
+        nd->size = 1;
+        nd->left = NULL;
+        nd->right = NULL;
+        return nd;
+    }
+\end{minted}
+
+The {\tt size} function simply returns the {\tt size} of a node, or 0 if the node is {\tt NULL}.
+
+\begin{minted}{c}
+    int size(node *nd) {
+        if (nd == NULL) {
+            return 0;
+        }
+        return nd->size;
+    }
+\end{minted}
+
+Now, the tree is ordered as a priority-based binary tree, where each {\tt node} stores a {\tt value} and the smallest value is always at the {\tt root}. Every time a new value is enqueued, it is inserted into the subtree with fewer nodes to maintain balance. A balanced tree is one in which the number of nodes in the left and right sub-trees of any node differ by at most one. This ensures that the tree's height grows logarithmically with the number of elements, keeping operations such as {\tt enqueue}, {\tt dequeue}, and {\tt push} relatively efficient with time complexities closest to {\tt O(n)}. By keeping the structure balanced as elements are added or removed, we ensure efficient operations and runtimes.
+
+\subsection*{Enqueue}
+
+\begin{minted}{c}
+void enqueue_node(node *nd, int val) {
+    nd->size++;
+    if (val < nd->value) {
+        int temp = nd->value;
+        nd->value = val;
+        val = temp;
+    }
+    if (size(nd->left) <= size(nd->right)) {
+        if (nd->left == NULL) {
+            nd->left = construct_node(val);
+        } else {
+            enqueue_node(nd->left, val);
+        }
+    } else {
+        if (nd->right == NULL) {
+            nd->right = construct_node(val);
+        } else {
+            enqueue_node(nd->right, val);
+        }
+    }
+}
+
+void enqueue(tree *tr, int val) {
+    if (tr->root == NULL) {
+        tr->root = construct_node(val);
+    } else {
+        enqueue_node(tr->root, val);
+    }
+}
+\end{minted}
+
+The {\tt enqueue} function inserts a new value into the tree while keeping it balanced. If the {\tt root} is {\tt NULL}, a new {\tt node} is created with the value using {\tt construct\_node} and assigned as the {\tt root}. Otherwise, {\tt enqueue\_node} is called on the {\tt root}.  
+
+Inside {\tt enqueue\_node}, the {\tt size} of the current {\tt node} is updated to account for the new value. If the new value is smaller than the current {\tt value}, the values are swapped so that the current {\tt node} always stores the smallest value among itself and its branches. The function then chooses to put the new value into either the left or right subtree based on which subtree has fewer nodes. If the chosen branch is {\tt NULL}, a new {\tt node} is created there; otherwise, {\tt enqueue\_node} is called recursively on that branch. The process continues as we move down the tree. We keep swapping values and replacing the lower one with the current note so we can maintain the priority structure, and then we move down based on the size, to maintain balance, until we create the note at which points in the function ends.
+
+\subsection*{Dequeue}
+
+\begin{minted}{c}
+node *dequeue_node(node *nd) {
+    if (nd->left == NULL && nd->right == NULL) {
+        free(nd);
+        return NULL;
+    }
+    if (nd->left != NULL && nd->right != NULL) {
+        if (nd->left->value < nd->right->value) {
+            node *left = nd->left;
+            nd->value = left->value;
+            nd->left = dequeue_node(left);
+        } else {
+            node *right = nd->right;
+            nd->value = right->value;
+            nd->right = dequeue_node(right);
+        }
+    } else {
+        if (nd->left != NULL) {
+            node *left = nd->left;
+            nd->value = left->value;
+            nd->left = dequeue_node(left);
+        } else {
+            node *right = nd->right;
+            nd->value = right->value;
+            nd->right = dequeue_node(right);
+        }
+    }
+    nd->size--;
+    return nd;
+}
+
+int dequeue(tree *tr) {
+    if (tr->root == NULL)
+        return -1;
+    int res = tr->root->value;
+    tr->root = dequeue_node(tr->root);
+    return res;
+}
+\end{minted}
+
+The {\tt dequeue} function removes the smallest value from the tree, which is always stored at the {\tt root}. If the {\tt root} has no branches, it is simply freed, and the tree becomes empty. If the {\tt root} has two branches, the function compares the values of the left and right branches and selects the smaller one to replace the {\tt root}'s value. The value that was moved up the tree is then removed from its original branch by recursively calling {\tt dequeue\_node}. At each step, the function continues down the branch from which the value came, always making sure that the smallest value among the current {\tt node} and its {\tt nd->left} and {\tt nd->right} is moved up to replace the {\tt node}, until a leaf node is finally removed. When a leaf node is reached, it is freed, the pointer pointing to it is set to {\tt NULL}, and the recursion returns back up, updating the {\tt size} of all nodes accordingly. 
+
+If only one branch exists, the {\tt root} is replaced with that branch’s value, and {\tt dequeue\_node} continues recursively down that branch in the same way. This process ensures that the smallest value is always at the {\tt root} and that the tree remains balanced in terms of the number of nodes in each subtree.
+
+\subsection*{Push}
+
+The {\tt push} function increases the value of the {\tt root} by a specified amount and then restores the tree’s priority structure to ensure that the smallest value is always at the {\tt root}. It calls {\tt push\_node} on the {\tt root}, passing along the increment and a {\tt depth} counter which keeps track of how many levels deep we are in the tree.
+
+\begin{minted}{c}
+int push_node(node *nd, int incr, int depth) {
+    if (nd == NULL) {
+        return depth;
+    }
+    nd->value += incr;
+    if (nd->left != NULL && nd->right != NULL) {
+        if (nd->left->value < nd->right->value && nd->left->value < nd->value) {
+            int temp = nd->value;
+            nd->value = nd->left->value;
+            nd->left->value = temp;
+            return push_node(nd->left, 0, depth + 1);
+        } else if (nd->right->value < nd->value) {
+            int temp = nd->value;
+            nd->value = nd->right->value;
+            nd->right->value = temp;
+            return push_node(nd->right, 0, depth + 1);
+        }
+    } else {
+        if (nd->left != NULL) {
+            if (nd->left->value < nd->value) {
+                int temp = nd->value;
+                nd->value = nd->left->value;
+                nd->left->value = temp;
+                return push_node(nd->left, 0, depth + 1);
+            }
+        } else if (nd->right != NULL) {
+            if (nd->right->value < nd->value) {
+                int temp = nd->value;
+                nd->value = nd->right->value;
+                nd->right->value = temp;
+                return push_node(nd->right, 0, depth + 1);
+            }
+        }
+    }
+    return depth;
+}
+
+int push(tree *tr, int incr) {
+    if (tr->root == NULL)
+        return -1;
+    int depth = 0;
+    return push_node(tr->root, incr, depth);
+}
+\end{minted}
+
+Inside {\tt push\_node}, the first {\tt node}’s value is updated by the increment, none of the other nodes is changed as we pass {\tt incr} as {\tt 0} in the recursive calls. The function then checks if the current {\tt node} breaks the priority structure: if its value becomes larger than either of its branches, the smaller branch’s value is swapped with the current {\tt node}’s value. The function then recursively continues down the branch from which the value was swapped, repeating the same process. If a leaf node is reached, no further swaps are needed, and the recursion ends. At each step, the {\tt depth} counter is incremented to track how far the change goes through the tree.
+
+This method ensures that after pushing a value, the tree maintains both its balanced and the priority structure that the smallest value is always at the {\tt root}, while making changes only along the path as necessary to achieve that.
+
+\subsection*{Is there a point in implementing push?}
+
+We could have just dequeued a value, incremented it and then enqueued it, right? Is {\tt push} any better? Let's see what the benchmarks say. We first populate the tree with 1023 random values between 0 and 10000. And then we increment by a number between 10 and 100, using both methods, and time them.
+
+With the {\tt dequeue and enqueue} method, we get:
+
+149 ns to increment
+
+average depth: 2
+
+With the {\tt push} method, we get:
+
+56 ns to increment
+
+average depth: 2
+
+As we can see, {\tt push} is significantly faster than the dequeue and enqueue method, taking roughly a third of the time. This demonstrates that {\tt push} is more efficient because it directly updates the value along the path that needs adjustment, rather than performing two separate traversals. Therefore, implementing {\tt push} is worthwhile, especially when frequent increments of the smallest value are required.
+
+\section*{Array Implementation}
+
+In this approach, the priority queue is implemented using a dynamic array. The {\tt heap} consists of an {\tt array} storing the values, {\tt k} representing the number of elements currently in the heap, and {\tt size} representing the allocated capacity of the array.
+
+\begin{minted}{c}
+    typedef struct heap {
+        int *array;
+        int k;
+        int size;
+    } heap;
+    
+    heap *construct_heap() {
+        heap *hp = (heap*)malloc(sizeof(heap));
+        hp->size = 4096;
+        hp->array = (int*)malloc(sizeof(int)*hp->size);
+        hp->k = 0;
+        return hp;
+    }
+\end{minted}
+
+Here, the binary tree structure is represented using the array itself. The element at {\tt array[0]} corresponds to the {\tt root} of the tree. For any element at index {\tt i}, its left branch is stored at index {\tt 2i + 1} and its right branch at index {\tt 2i + 2}. And the parent of any element at index {\tt i} can be found at {\tt (i-1)/2} if {\tt i} is odd, or {\tt (i-2)/2} if {\tt i} is even. This allows the array to mimick the structure of a balanced binary tree without using pointers, making traversal, enqueueing, dequeueing, and pushing efficient while maintaining the priority structure. The array grows dynamically as new elements are added, preserving the priority and balanced structure.
+
+\subsection*{Enqueue}
+
+\begin{minted}{c}
+    void bubble_up(heap *hp, int index) {
+        if (index == 0) return; 
+        int parent;
+        if (index % 2 == 0) {
+            parent = (index - 2) / 2;
+        } else {
+            parent = (index - 1) / 2;
+        } 
+        if (hp->array[index] < hp->array[parent]) {
+            int temp = hp->array[index];
+            hp->array[index] = hp->array[parent];
+            hp->array[parent] = temp;
+            bubble_up(hp, parent);
+        }
+    }
+    
+    void enqueue(heap *hp, int val) {
+        if (hp->k >= hp->size) {
+            // resize to double the size
+        }
+        hp->array[hp->k] = val;
+        bubble_up(hp, hp->k);
+        hp->k = hp->k + 1;
+    }
+\end{minted}
+
+The {\tt enqueue} function inserts a new value into the heap while maintaining the heap properties. If the array is full, its size is doubled, and all existing values are copied into the new array. The new value is then placed at the end of the array.{\tt bubble\_up} is called on the newly added value. Then, we update {\tt k}.
+
+The {\tt bubble\_up} function ensures that the heap property is maintained after a new value is inserted at the end of the array. When a new value is added at index {\tt k}, it may be smaller than its parent, which would violate the rule that every parent must be less than or equal to its children. The function first calculates the parent’s index: if {\tt k} is even, the parent is at {\tt (k-2)/2}, and if {\tt k} is odd, it is at {\tt (k-1)/2}. It then compares the value at {\tt array[k]} with the parent’s value. If the new value is smaller, the two values are swapped, effectively moving the new value up the tree, hence the name {\tt bubble up}. The function is then called recursively on the parent index, continuing this process until either the value reaches the root or the parent is smaller, ensuring that the smallest value "bubbles up" to the right position where it is smaller than its parent. This way, the priority and balance properties of the heap are restored after every swap without touching unrelated elements in the array.
+
+\subsection*{Dequeue}
+
+\begin{minted}{c}
+    void sink_down(heap *hp, int index) {
+    int i = index;
+    int left = 2 * index + 1;
+    int right = 2 * index + 2;
+    if (left < hp->k && hp->array[left] < hp->array[i])
+        i = left;
+    if (right < hp->k && hp->array[right] < hp->array[i])
+        i = right;
+    if (i == index) return;
+    int temp = hp->array[index];
+    hp->array[index] = hp->array[i];
+    hp->array[i] = temp;
+    sink_down(hp, i);
+}
+
+int dequeue(heap *hp) {
+    if (hp->k == 0) return -1;
+    int res = hp->array[0];
+    hp->k--; // update before
+    hp->array[0] = hp->array[hp->k];
+    sink_down(hp, 0);
+    return res;
+}
+\end{minted}
+
+The {\tt dequeue} function removes the smallest value from the heap, which is always stored at {\tt array[0]}. To fill the gap, the last value in the heap (at index {\tt k-1}) is moved to the root, and {\tt k} is decremented, although we can just decrement {\tt k} first so the last element is at index {\tt k}, which has the same effect. This may violate the heap property, since the new root could be larger than one or both of its children. To restore the heap property, {\tt \_down} (opposite of bubble up) is called on the root.
+
+The {\tt sink\_down} function compares the value at the current index with its branches (at indices {\tt 2*index +1 } and {\tt 2*index + 2}). If either branch is smaller than the current value, the smallest child is swapped with the current value, effectively moving the larger value down the tree and letting the smaller value take its correct position. The function is then called recursively on the index of the swapped child, continuing this process until the current value is smaller than both children or a leaf is reached. In this way, the smallest value can go to the top, and the priority and balance properties of the heap are restored without affecting unrelated elements in the array.
+
+\subsection*{Push}
+
+\begin{minted}{c}
+    int push(heap *hp, int incr) {
+        if (hp->k == 0)
+            return 0;
+    
+        hp->array[0] += incr;
+        int depth = 0;
+        int index = 0;
+    
+        while (1) {
+            int left = 2 * index + 1;
+            int right = 2 * index + 2;
+            int i = index;
+    
+            if (left < hp->k && hp->array[left] < hp->array[i])
+                i = left;
+            if (right < hp->k && hp->array[right] < hp->array[i])
+                i = right;
+    
+            if (i == index) break;
+            int temp = hp->array[index];
+            hp->array[index] = hp->array[i];
+            hp->array[i] = temp;
+            index = i;
+            depth++;
+        }
+        return depth;
+    }
+\end{minted}
+
+The {\tt push} function increments the value at the root of the heap by a given amount. This can break the priority structure, since the new root value could be larger than one or both of its children. To restore the heap, the function uses a process similar to {\tt sink\_down}.
+
+In fact, inside the {\tt while} loop, we're doing nothing but the exact same process as {\tt sink\_down}. The only reason we use the loop and not the sink down function previously defined is that we need to keep track of depth, which is a counter that we keep incrementing inside our loop. That is the only difference between this implementation and the implementation of sink down. We simply return the {\tt depth} after the loop finishes executing.
+
+\subsection*{Results}
+
+We populate this heap, the exact same way as we did the tree, and run the same benchmarks. The results are as follows:
+
+With the {\tt dequeue and enqueue} method, we get:
+
+80 ns to increment
+
+average depth: 2
+
+With the {\tt push} method, we get:
+
+58 ns to increment
+
+average depth: 2
+
+As we can see in the results, push is ever so slightly faster than the dequeue and enqueue method. This is most likely because we use recursion in the dequeue and enqueue method, making function calls take longer. So there is almost virtually no difference between these methods because they use the exact same sink-down technique to perform the task.
+
+\section*{Tree vs Array}
+
+As we can clearly see from the benchmark results, the array implementation is faster, even though both implementations use the idea of a tree structure. However, the array does not rely on pointers or more complex data structures, and we are simply working with values stored consecutively in memory. Additionally, the array does not have many of the limitations that a pointer-based tree structure might, such as additional memory allocations and pointer traversal.
+
+From this, we can conclude that the array implementation of the priority queue, or the heap, performs better than the tree implementation.
+
+\end{document}

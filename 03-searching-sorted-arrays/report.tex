@@ -1,0 +1,433 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18} 
+
+\usepackage{minted}
+
+\begin{document}
+
+\title{
+    \textbf{Searching in a Sorted Array in C}
+}
+\author{Raghav Vijay}
+\date{30 January 2026}
+
+\maketitle
+
+\section*{Introduction}
+
+The aim of this report is to analyse and understand the advantages of sorted data in the context of performing searches for given keys in C. We will look at the time difference between searches in unsorted data and sorted data, as well as differences in search algorithms that are fine-tuned for sorted data in C. In addition to that, we will also look at the different time complexities of the algorithms and how they hold up for larger arrays. There will be four primary topics in this report: {\tt unsorted linear search}, {\tt sorted linear search}, {\tt binary search} and {\tt binary search using recursion}.
+
+\section*{Methods used}
+
+Here, we will discuss the methods used to time each search algorithm and how everything is measured.
+
+\subsection*{The benchmark()}
+
+The {\tt benchmark()} is the method that takes an array size {\tt n} as one of the inputs, generates the relevant array, {\tt array}, and another array of random keys, {\tt keys}, in the same range as the values in the initial array. It then starts the clock, calls the search method, and then stops the clock and returns the time, in nanoseconds (ns), it took for the search to be completed.
+
+However, this method is inconsistent, as a single reading from calling the search method once is not enough. Therefore, the {\tt benchmark()} method takes another argument {\tt loop}. This is essentially the number of times the search method is called while the clock is running and returns that time (this is accounted for in the main method). This approach "smooths out" the inconsistencies in the reading and helps us reach a more accurate and relevant result. The following is a relevant snippet of code:
+
+\begin{minted}{c}
+    long benchmark(int n, int loop) {
+
+        int *array = // creates an unsorted or sorted array;
+        int *keys = // random keys of the same range as the initial array;
+    
+        bool found;
+    
+        // start clock
+        for (int i = 0; i < loop; i++) found = search_alg(// arguments);
+        // stop clock
+    
+        free(array);
+        free(keys);
+    
+        // return time in nanoseconds (ns)
+    }
+\end{minted}
+
+
+\subsection*{main()}
+
+We create an array that contains all the different sizes {\tt n} of arrays we want to test. In this report, we will test {\tt {1000,2000,4000,8000,16000,32000,1000000}}. And for the {\tt benchmark()}, we will loop {\tt loop = 1000} times. We call the {\tt benchmark()} method {\tt 10} times for each size of array and report the {\tt minimum time/loop} to give the time per element in the loop {\tt ns/n}. This is what helps us understand the relationship between the number of elements in a given array and the time it takes to search for a key in it, and, therefore, find the time complexity.
+
+\subsection*{Generating Array and Keys for Unsorted Data}
+
+For the array, we create a method {\tt unsorted()}. It takes the size of the array {\tt n} as the input and generates an array that has a range of {\tt 0} to {\tt 2n}. The code is as follows:
+
+\begin{minted}{c}
+    int *unsorted(int n) {
+        int *array = (int*)malloc(n*sizeof(int));
+        for (int i = 0; i < n; i++) {
+            array[i] = rand()%(n*2); // range 0 to 2n
+        }
+        return array;
+    }
+\end{minted}
+
+We call this method, for the same {\tt n}, to generate both the array and keys.
+
+We generate the array and keys for the unsorted linear search this way.
+
+\subsection*{Generating Array and Keys for Sorted Data}
+
+For the array, we create a method called {\tt sorted()}, which takes the size of the array {\tt n} as the input and generates a sorted array where the values range from {\tt 1} to {\tt 10n}. The code for the method is as follows:
+
+\begin{minted}{c}
+    int *sorted(int n) {
+        int *array = (int*)malloc(n*sizeof(int));
+        int nxt = 0;
+        for (int i = 0; i < n ; i++) {
+            nxt += rand()%10 + 1; // range 1 to 10*n
+            array[i] = nxt;
+        }
+        return array;
+    }
+\end{minted}
+
+For the keys, we want them to be unsorted, but of the same range as the original array. Therefore, we write the following code:
+
+\begin{minted}{c}
+    int *keys = (int*)malloc(n*sizeof(int)); // unsorted keys
+    for (int i = 0; i < n; i++) keys[i] = rand()%(10*n) + 1;
+\end{minted}
+
+We generate the array and keys for the sorted linear search, binary search and recursive binary search this way.
+
+\section*{Unsorted Linear Search}
+
+The idea for searching for a given key in an unsorted array is quite simple. You go through the array, one element at a time, and compare with the key until you find it and return {\tt true}, or you go all the way to the end and return {\tt false}. The code is as follows:
+
+\begin{minted}{c}
+    bool unsorted_search(int array[], int length, int key) {
+        for (int index = 0; index < length ; index++) {
+            if (array[index] == key) {
+                return true;
+            }
+        }
+        return false;
+    }
+\end{minted}
+
+When we use this search algorithm in our {\tt benchmark}, with the relevant arrays and keys, we get the following data:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Array Size (n)} & \textbf{Operation Time (ns/n)} & \textbf{Ratio}\\
+\hline
+  1000      &  1000 &     \\
+  2000      &  2600 &     2.6\\
+  4000      &  4200 &     1.6\\
+  8000      &  7900 &     1.9\\
+  16000      &  15300 &     1.9\\
+  32000      &  31500 &     2.0\\
+  1000000      & 981300 &     - \\
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xlabel={Array Size $(n)$},
+    ylabel={Operation Time (ns/n)},
+    xmode=log,
+    ymode=log,
+    log basis x=2,
+    log basis y=10,
+    grid=both,
+    width=12cm,
+    height=8cm,
+    mark options={solid},
+]
+
+\addplot[
+    thick,
+    mark=*,
+    color=blue
+] coordinates {
+    (1000, 1000)
+    (2000, 2600)
+    (4000, 4200)
+    (8000, 7900)
+    (16000, 15300)
+    (32000, 31500)
+};
+
+\end{axis}
+\end{tikzpicture}
+\caption{Log-Log plot of Operation Time per Element vs Array Size}
+\end{figure}
+
+As we can see in the results, looking at the ratios, which is constantly {\tt 2}, as the array size {\tt n} doubles and the growth of the graph is linear, we can conclude that the time complexity of a linear search algorithm on an unsorted array is {\tt O(n)}. In simple terms, the speed of the algorithm is directly proportional to the size of the array.
+
+\section*{Sorted Linear Search}
+
+For this, we can look through the elements the same as before, until we get to the element that equals the key and return {\tt true}. However, in the case where the element is not in the array, since the data is sorted, we can avoid having to go all the way to the end of the array and returning {\tt false}. If we get to an element that is greater than the key, and the key hasn't been found yet, that means the key is not in the array. This is only possible because the array is sorted. We can introduce this by simply adding another conditional statement. The code is as follows:
+
+\begin{minted}{c}
+    bool sorted_search(int array[], int length, int key) {
+        for (int index = 0; index < length ; index++) {
+            if (array[index] == key) {
+                return true;
+            } else if (array[index] > key) {  // additional condition
+                return false;
+            }
+        }
+        return false;
+    }
+\end{minted}
+
+Using the sorted search algorithm with {\tt benchmark}, with the relevant arrays and keys, we get the following results:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Array Size (n)} & \textbf{Operation Time (ns/n)} & \textbf{Ratio}\\
+\hline
+  1000      &  1400 &     \\
+  2000      &  3200 &     2.3\\
+  4000      &  5500 &     1.7\\
+  8000      &  10800 &     2.0\\
+  16000      &  21800 &     2.0\\
+  32000      &  43600 &     2.0\\
+  1000000      & 1326900 &     - \\
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xlabel={Array Size $(n)$},
+    ylabel={Operation Time (ns/n)},
+    xmode=log,
+    ymode=log,
+    log basis x=2,
+    log basis y=10,
+    grid=both,
+    width=12cm,
+    height=8cm,
+    mark options={solid},
+]
+
+\addplot[
+    thick,
+    mark=*,
+    color=blue
+] coordinates {
+    (1000, 1400)
+    (2000, 3200)
+    (4000, 5500)
+    (8000, 10800)
+    (16000, 21800)
+    (32000, 43600)
+};
+
+\end{axis}
+\end{tikzpicture}
+\caption{Log-Log plot of Operation Time per Element vs Array Size}
+\end{figure}
+
+Again, looking at the ratios, which are constantly near {\tt 2}, as the array size doubles and the linear gradient of the graph, we can conclude that {\tt sorted linear search} also has a time complexity of {O(n)}. The time takes to search for a given key in a sorted array through linear search is directly proportional to its size.
+
+\subsection*{Unsorted vs Sorted Linear Search}
+
+You might notice that the times here are slower than the {\tt unsorted linear search}. This is because we have introduced an additional condition into the search algorithm. So for each element in the array, 2 comparisons are made. This ends up taking more time than it saves, which is why the times for the {\tt unsorted} are faster than {\tt sorted linear search}.
+
+
+\section*{Binary Search}
+
+This is where we truly begin to take advantage of the fact that our data is sorted. The sorted data means that we truly do not have to look through every single element to find the key. We can apply a similar approach to the game "Find the number", where a person picks a number in a given range, and the other must guess it in the least number of tries.
+
+\subsection*{The Approach}
+
+The idea is to have 3 pointers: {\tt first}, {\tt last} and {\tt middle} and fine-tune them until the {\tt middle} pointer points to the key. The pointers are just index values in the array.
+
+Firstly, we begin with having the first and the last pointers point to the first and last elements in the array, respectively. The middle pointer points to the middle, which is calculated by {\tt middle = (first + last) / 2}. Now, we have 3 possible cases to consider.
+
+The first case being that the middle pointer is pointing to the key, where we can simply return {\tt true}. In the second case, the middle pointer is pointing to an element which is smaller than the key. This means that the key, if it exists, must be between the middle pointer and the last pointer. This is because the array is sorted. Therefore, we can update the first pointer to {\tt first = middle + 1}, recalculate the middle and repeat the procedure. In the third case, the middle pointer is pointing to an element that is larger than the key. This means that the key, if it exists, must be between the first and middle pointers. Therefore, similarly to the second case, we update the last pointer to {\tt last = middle - 1}, recalculate the middle and repeat the procedure. But what happens as we get closer to the key, or if the key is not present at all?
+
+If the key is not present, we might keep decrementing the last and incrementing the middle to the point where they cross each other. It might lead us into a very unpredictable situation where the first might be ahead of the last. To avoid this, we can introduce conditions that make sure that the middle pointer is truly in the middle. For example, before adjusting the first pointer, we can make sure that the middle pointer is lower than the last. Similarly, before adjusting the last pointer, we can make sure that the middle pointer is higher than the first. This avoids the first and last pointers from overlapping each other. Also, this condition does more than just avoid the pointers from crossing. This also acts as a signal for the search being over. If the key exists, the function will eventually, as the process of updating the pointers using a {\tt loop} is done, return {\tt true}. But if the key does not exist, the middle pointer will end up pointing to the same element as either the first or last (first since int division in C is truncated/rounded down), as the first and last pointers point to elements next to each other. Each iteration will "shrink" the interval between first and last, eventually to where they point to elements next to each other, and the middle point to either one of them. In the next iteration of the loop, none of the conditions will be met, and the function will return false. This way, just using 3 if statements in a while loop, we can find the key much more quickly than linear search.
+
+\subsection*{The Code}
+
+Here, the middle pointer is referred to as the index, as there is no particular defined middle of, say, an array with an even number of elements. It still serves the exact same purpose. It is also important to keep in mind that all the "pointers" are just the indices of the elements in the array that the "pointers are pointing to", as in the previously used analogy.
+
+\begin{minted}{c}
+    bool binary_search(int array[], int length, int key) {
+        int first = 0;
+        int last = length - 1;
+    
+        while (true) {
+            int index = (first + last) / 2;  // recalculate middle
+    
+            if (array[index] == key) {
+                return true;
+            } 
+    
+            if (array[index] < key && index < last) {
+                first = index + 1; // adjust first
+                continue;
+            }
+    
+            if (array[index] > key && index > first) {
+                last = index - 1; // adjust last
+                continue;
+            }
+    
+            return false;
+        }
+    }
+\end{minted}
+
+\subsection*{The Results}
+
+The following are the results of the {\tt binary search} algorithm and how it performs in terms of time and efficiency:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Array Size (n)} & \textbf{Operation Time (ns/n)} & \textbf{Difference}\\
+\hline
+  1000      &  59 &  \\
+  2000      &  63  & 4\\
+  4000      &  71 & 8\\
+  8000      &  76 & 5\\
+  16000      &  81 & 5\\
+  32000      & 93 & 12\\
+  1000000      & 145 & - \\
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xlabel={Array Size ($n$)},
+    ylabel={Operation Time (ns/n)},
+    xmode=log,
+    log basis x=2,
+    grid=both,
+    width=12cm,
+    height=8cm,
+    mark options={solid},
+]
+
+\addplot[
+    thick,
+    mark=*,
+    color=blue
+] coordinates {
+    (1000, 59)
+    (2000, 63)
+    (4000, 71)
+    (8000, 76)
+    (16000, 81)
+    (32000, 93)
+};
+
+\end{axis}
+\end{tikzpicture}
+\caption{Linear Operation Time per Element vs $\log_{2}(Array Size)$}
+\end{figure}
+
+Here, the difference between the times remains almost constant as the array sizes double and in the graph, with the x-axis is $\log_{2}(Array Size)$, is almost linear. As the array sizes double, the times only increase by a constant, linear value. This is a characteristic of a logarithmic trend. Since in this case, the array sizes are doubling (2x) as the difference remains constant, the base of the log is {\tt 2}. This shows that time spent searching for a given key in a sorted array with {\tt binary search} is directly proportional to $\log_{2}(Array Size)$. Therefore, we can conclude that the time complexity of binary search is {\tt O($\log_{2}(n)$)}. It is far more efficient than linear search. A great demonstration of that fact would be to ask how much time it might take for an array of size 64M? 
+
+{\tt 64M = 1M * $2^6$}. Since each doubling just adds a constant, about {\tt 5}, and n = 1M took 145 ns/n. n = 64M would take {\tt (145 + 6(5)) ns/n = 175 ns/n} which is an absolutely brilliant performance, demonstrating how efficient the {\tt binary search} algorithm is for sorted data.
+
+\section*{Binary Search using Recursion}
+
+Here, the approach, the idea and the results are almost identical. It is just the implementation that changes. This search method takes the usual inputs such as {\tt array}, {\tt length} and {\tt key}, but also takes two additional ones: {\tt first} and {\tt last}. This is necessary for recursion, which is the idea of call the method inside the method definition itself. 
+
+Instead of using a while loop to iterate, every time we make a change to the first or last pointer, we can simply call the function back and give the new updated first or last as input. Since the function just consists of calculating the middle, {\tt index}, and the conditions, it will just run through them again as a while loop iteration does. It will keep calling itself, recalculating middle, going through the conditions and calling itself with new inputs until it reaches {\tt true} or {\tt false}. The particular call of the function will then return the {\tt output} to the function that it was called by, and that function will return it to its caller, so on and so forth, until {\tt output} is returned to the first call of the function in the code, where it will return the output to the user. Hence, it performs {\tt binary search}, exactly the same but with a different implementation. The code for it is as follows:
+
+\begin{minted}{c}
+    bool recursive(int array[], int length, int key, int first, int last) {
+        int index = (first + last) / 2; // recalculate middle
+    
+        if (array[index] == key) {
+            return true;
+        }
+    
+        if (array[index] < key && index < last) {
+            first = index + 1; // adjust first and then recall with new inputs
+            return recursive(array, length, key, first, last);
+        }
+    
+        if (array[index] > key && index > first) {
+            last = index - 1; // adjust last and then recall with new inputs
+            return recursive(array, length, key, first, last);
+        }
+    
+        return false;
+    }
+\end{minted}
+
+The performance and the results of the recursive approach are as follows:
+
+\begin{table}[h]
+\begin{center}
+\begin{tabular}{l|c|c}
+\textbf{Array Size (n)} & \textbf{Operation Time (ns/n)} & \textbf{Difference}\\
+\hline
+  1000      &  81 &  \\
+  2000      &  87  & 6\\
+  4000      &  96 & 9\\
+  8000      &  104 & 8\\
+  16000      &  116 & 12\\
+  32000      & 165 & 49\\
+  1000000      & 201 & - \\
+\end{tabular}
+\end{center}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xlabel={Array Size ($n$)},
+    ylabel={Operation Time (ns/n)},
+    xmode=log,
+    log basis x=2,
+    grid=both,
+    width=12cm,
+    height=8cm,
+    mark options={solid},
+]
+
+\addplot[
+    thick,
+    mark=*,
+    color=blue
+] coordinates {
+    (1000, 81)
+    (2000, 87)
+    (4000, 96)
+    (8000, 104)
+    (16000, 116)
+    (32000, 165)
+};
+
+\end{axis}
+\end{tikzpicture}
+\caption{Linear Operation Time per Element vs $\log_{2}(Array Size)$}
+\end{figure}
+
+As it is clear, the results are almost the exact same as the original {\tt binary search}. The constant difference and linear progression of the graph (except the anomaly at n = 32000) both show that the time taken to perform the search is directly proportional to $\log_{2}(Array Size)$. Therefore, the {\tt recursive binary search} also has the time complexity of O($\log_{2}(n)$).
+
+However, recursive calling doesn't necessarily come with benefits. In fact, it is slower than normal binary search since it is more intensive on the stack and uses up quite a lot more than normal binary search because every time we call the function, it copies the array to work with, which can end up being quite intense on the stack. Since each call halves the interval between first and last, it requires {\tt approximately} $\log_{2}(n)$ calls for an array of size n.
+
+\end{document}
