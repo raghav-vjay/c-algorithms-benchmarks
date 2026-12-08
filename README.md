@@ -1,8 +1,8 @@
 # Algorithms & Data Structures in C
 
-**Thirteen classic data structures and algorithms, built from scratch in C and timed to see whether the theory holds up.**
+Thirteen classic data structures and algorithms, built from scratch in C and timed to see whether the theory holds up.
 
-I didn't want to just *know* that binary search is O(log n) or that a hash table gives O(1) lookups; I wanted to measure it. So every structure here is hand-written (no libraries, manual memory management) and comes with a benchmark and a short technical report. The project ends with a route planner for the European rail network that answers in microseconds.
+I wanted to measure for myself that binary search is O(log n) and that a hash table gives O(1) lookups, so every structure here is hand-written (no libraries, manual memory management) and comes with a benchmark and a short technical report. The project ends with a route planner for the European rail network that answers in microseconds.
 
 `C` · `data structures` · `algorithms` · `benchmarking` · `complexity analysis` · `memory management`
 
@@ -11,16 +11,16 @@ I didn't want to just *know* that binary search is O(log n) or that a hash table
 
 ## Highlights
 
-- **From brute force to Dijkstra:** finding the fastest train route Malmö → Kiruna went from a depth-limited search that never finished, to 1.58 s with loop detection, 223 ms with pruning, and **63 µs with Dijkstra** on a binary heap: about **25,000× faster**.
-- **Measured, not assumed:** every benchmark uses the best of k runs and warms up the cache first, and the Big-O is checked against the numbers.
-- **Careful with memory:** `malloc` / `free` everywhere, including recursive tree teardown and arrays that grow and shrink on demand.
-- **Written up properly:** each folder has a report (`report.pdf`, LaTeX source in `report.tex`) explaining the design, the results and what surprised me.
+- Finding the fastest train route from Malmö to Kiruna went from a depth-limited search that never finished, to 1.58 s with loop detection, 223 ms with pruning, and 63 µs with Dijkstra on a binary heap, about 25,000× faster.
+- Every benchmark uses the best of k runs and warms up the cache first, and I checked the Big-O against the numbers.
+- Memory is managed by hand with `malloc` / `free`, including recursive tree teardown and arrays that grow and shrink on demand.
+- Each folder has a report (`report.pdf`, LaTeX source in `report.tex`) explaining the design, the results and what surprised me.
 
 ## See it run
 
 Real output from the programs in this repo (timings vary between machines):
 
-**Route planning with Dijkstra** on the Swedish rail network:
+Route planning with Dijkstra on the Swedish rail network:
 ```console
 $ ./dijkstra Malmö Kiruna
 shortest path 1162 found in 44.54us
@@ -35,7 +35,7 @@ $ ./v3_dfs_dynamic_pruning Malmö Kiruna
 shortest path 1162 found in 95.27ms
 ```
 
-**Reverse-Polish calculator** (HP-35 style) on a stack that grows as needed: `(4 + 2) × 3`
+Reverse-Polish calculator (HP-35 style) on a stack that grows as needed: `(4 + 2) × 3`
 ```console
 $ ./dynamic_stack_calculator
 HP-35 pocket calculator
@@ -48,14 +48,14 @@ HP-35 pocket calculator
 the result is: 18
 ```
 
-**Hash table with open addressing**, looking up Swedish postcodes:
+Hash table with open addressing, looking up Swedish postcodes:
 ```console
 $ ./v6_open_addressing
 Key: 11115, Steps: 1, runtime: 0.69 ns
 Key: 98499, Steps: 5, runtime: 8.28 ns
 ```
 
-**Tree traversals:** a binary search tree printed in order, and the same kind of tree walked level by level (breadth-first):
+Tree traversals: a binary search tree printed in order, and the same kind of tree walked level by level (breadth-first):
 ```console
 $ ./binary_search_tree
 2 3 4 5 6 7 8
@@ -110,12 +110,12 @@ Where a folder has several versions, the files are numbered `v1_…`, `v2_…` i
 
 | Skill | Where to look |
 |---|---|
-| **Low-level C** | Pointers, structs, dynamic arrays and manual memory management in every folder |
-| **Algorithm design** | Shortest-path search refined step by step (folders 11 → 13) |
-| **Choosing data structures** | Six hash-table designs compared on the same data (folder 10); four priority queues (folder 12) |
-| **Performance measurement** | Benchmark harness with warm-up and best-of-k timing (folder 01, used throughout) |
-| **Complexity analysis** | Every report compares measured growth with the expected Big-O |
-| **Technical writing** | 13 reports written in LaTeX with plots and tables |
+| Low-level C | Pointers, structs, dynamic arrays and manual memory management in every folder |
+| Algorithm design | Shortest-path search refined step by step (folders 11 → 13) |
+| Choosing data structures | Six hash-table designs compared on the same data (folder 10); four priority queues (folder 12) |
+| Performance measurement | Benchmark harness with warm-up and best-of-k timing (folder 01, used throughout) |
+| Complexity analysis | Every report compares measured growth with the expected Big-O |
+| Technical writing | 13 reports written in LaTeX with plots and tables |
 
 ## Getting started
 
@@ -131,7 +131,7 @@ Tested with GCC on Linux and macOS. Programs that read data (`*.csv`) expect to 
 
 ## Background
 
-I built these during **ID1021 Algorithms and Data Structures** at KTH Royal Institute of Technology (spring 2026). The assignment topics and datasets (`postnummer.csv`, `trains.csv`, `europe.csv`) came from the course; the implementations, benchmarks and reports are mine.
+I built these during ID1021 Algorithms and Data Structures at KTH Royal Institute of Technology (spring 2026). The assignment topics and datasets (`postnummer.csv`, `trains.csv`, `europe.csv`) came from the course; the implementations, benchmarks and reports are mine.
 
 ---
 *Raghav Vijay · BSc Information and Communication Technology, KTH · [github.com/raghav-vjay](https://github.com/raghav-vjay)*
